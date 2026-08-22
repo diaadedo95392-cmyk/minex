@@ -166,7 +166,8 @@ function render() {
 
 function navBtn(id, icon, label) {
   return `<button class="nav-btn ${state.tab === id ? 'active' : ''}" onclick="window.setTab('${id}')">
-    <span>${icon}</span><small>${label}</small>
+    <span class="nav-icon">${icon}</span>
+    <small>${label}</small>
   </button>`;
 }
 
@@ -202,7 +203,31 @@ function renderTab() {
 function renderMine() {
   const u = state.user;
   const next = u.lastMineAt ? u.lastMineAt + 86400 : 0;
-  const canClaim = !u.lastMineAt || Math.floor(Date.now() / 1000) >= next;
+  const now = Math.floor(Date.now() / 1000);
+  const canClaim = u.mnBalance > 0 && (!u.lastMineAt || now >= next);
+  const onCooldown = u.mnBalance > 0 && u.lastMineAt && now < next;
+  const noBalance = u.mnBalance <= 0;
+  const perThousand = state.settings.dailyMinePerMn || 1000;
+  const rate = state.settings.dailyMineRate;
+
+  let actionBtn = '';
+  if (noBalance) {
+    actionBtn = `<button class="btn-claim btn-tasks" onclick="window.goToTasks()">
+      📋 Complete Tasks to Earn MN
+    </button>
+    <p class="mine-hint">Earn MN from tasks, referrals & promo codes — then claim daily Gram rewards</p>`;
+  } else if (onCooldown) {
+    actionBtn = `<button class="btn-claim disabled" disabled>
+      ⏳ Next claim in ${timeLeft(next)}
+    </button>
+    <p class="mine-hint">Come back every 24h to collect your daily reward</p>`;
+  } else {
+    actionBtn = `<button class="btn-claim" onclick="window.claimMine()">
+      ⛏️ Claim Daily Reward
+    </button>
+    <p class="mine-hint">Tap to collect — resets every 24 hours</p>`;
+  }
+
   return `
     <div class="balance-card glass">
       <div class="balance-row">
@@ -216,27 +241,15 @@ function renderMine() {
         </div>
       </div>
     </div>
-    <div class="mine-card glass">
-      <div class="mine-ring">
+    <div class="mine-card glass ${noBalance ? 'mine-empty' : ''}">
+      <div class="mine-ring ${noBalance ? 'paused' : onCooldown ? 'cooldown' : ''}">
         <div class="mine-inner">
-          <div class="mine-rate">${fmt(u.dailyReward, 4)}</div>
-          <div class="mine-label">Gram / day</div>
+          <div class="mine-rate">${noBalance ? '—' : fmt(u.dailyReward, 4)}</div>
+          <div class="mine-label">${noBalance ? 'No MN yet' : 'Gram / 24h'}</div>
         </div>
       </div>
-      <p class="mine-info">Daily reward: <b>${state.settings.dailyMineRate} Gram</b> per 100 MN</p>
-      <button class="btn-claim ${canClaim ? '' : 'disabled'}" onclick="window.claimMine()" ${canClaim ? '' : 'disabled'}>
-        ${canClaim ? '⛏️ Claim Daily Reward' : `⏳ ${timeLeft(next)}`}
-      </button>
-    </div>
-    <div class="info-cards">
-      <div class="info-card glass">
-        <span>📥 Deposit</span>
-        <small>Auto credit with memo</small>
-      </div>
-      <div class="info-card glass">
-        <span>👥 Referral</span>
-        <small>${state.settings.referralBonus} MN + ${state.settings.referralPercent}%</small>
-      </div>
+      <p class="mine-info">${rate} Gram every 24h per <b>${perThousand} MN</b></p>
+      ${actionBtn}
     </div>
   `;
 }
@@ -379,12 +392,26 @@ window.setWalletSub = (sub) => {
 };
 
 window.claimMine = async () => {
+  if (state.user.mnBalance <= 0) {
+    window.goToTasks();
+    return;
+  }
   try {
     const data = await api('/mine', { method: 'POST', body: '{}' });
     state.user = data.user;
     toast(`+${fmt(data.reward, 4)} Gram claimed!`);
     render();
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    if (e.message?.toLowerCase().includes('task')) window.goToTasks();
+    else toast(e.message);
+  }
+};
+
+window.goToTasks = async () => {
+  state.tab = 'tasks';
+  await loadTasks();
+  render();
+  toast('Complete tasks to earn MN!');
 };
 
 window.doWithdraw = async () => {
@@ -560,7 +587,7 @@ function renderAdminTab() {
     case 'settings':
       return `
         <input id="sDepositRate" class="input" placeholder="MN per TON" value="${state.settings.depositRateMn}" />
-        <input id="sMineRate" class="input" placeholder="Gram per 100 MN/day" value="${state.settings.dailyMineRate}" />
+        <input id="sMineRate" class="input" placeholder="Gram per 1000 MN / 24h" value="${state.settings.dailyMineRate}" />
         <input id="sRefBonus" class="input" placeholder="Referral bonus MN" value="${state.settings.referralBonus}" />
         <input id="sRefPct" class="input" placeholder="Referral %" value="${state.settings.referralPercent}" />
         <button class="btn-primary" onclick="window.saveSettings()">Save Settings</button>

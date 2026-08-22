@@ -22,7 +22,7 @@ html, body {
 #app {
   position: relative;
   min-height: 100vh;
-  padding-bottom: 80px;
+  padding-bottom: 96px;
 }
 
 .bg-grid {
@@ -160,7 +160,31 @@ html, body {
 
 .mine-label { font-size: 11px; color: var(--muted); }
 
-.mine-info { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+.mine-info { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+
+.mine-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 10px;
+  line-height: 1.4;
+}
+
+.mine-card.mine-empty .mine-ring.paused {
+  animation: none;
+  background: rgba(255,255,255,0.08);
+  padding: 3px;
+}
+
+.mine-ring.cooldown {
+  animation: none;
+  opacity: 0.7;
+}
+
+.btn-tasks {
+  background: linear-gradient(135deg, var(--purple), #7c3aed) !important;
+  color: #fff !important;
+  box-shadow: 0 0 24px rgba(168,85,247,0.35) !important;
+}
 
 .btn-claim {
   width: 100%;
@@ -219,14 +243,17 @@ html, body {
 
 .nav {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
   display: flex;
-  background: rgba(10,10,18,0.95);
-  border-top: 1px solid var(--border);
-  padding: 8px 4px;
-  backdrop-filter: blur(16px);
+  gap: 4px;
+  background: rgba(14, 14, 24, 0.92);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  padding: 8px 6px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
 }
 
 .nav-btn {
@@ -234,46 +261,80 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 8px 4px;
-  background: none;
+  gap: 4px;
+  padding: 6px 4px;
+  background: transparent;
   border: none;
   color: var(--muted);
-  font-size: 10px;
   cursor: pointer;
-  border-radius: 10px;
-  transition: all 0.2s;
+  border-radius: 14px;
+  transition: all 0.25s ease;
+  position: relative;
 }
 
-.nav-btn span { font-size: 20px; }
+.nav-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  font-size: 18px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid transparent;
+  transition: all 0.25s ease;
+}
+
+.nav-btn small {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
 
 .nav-btn.active {
   color: var(--cyan);
-  background: rgba(0,229,255,0.08);
+}
+
+.nav-btn.active .nav-icon {
+  background: linear-gradient(135deg, rgba(0,229,255,0.2), rgba(168,85,247,0.15));
+  border-color: rgba(0,229,255,0.35);
+  box-shadow: 0 0 16px rgba(0,229,255,0.25);
+  transform: translateY(-2px);
+}
+
+.nav-btn:active .nav-icon {
+  transform: scale(0.92);
 }
 
 .wallet-tabs {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
+  background: rgba(0,0,0,0.25);
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
 }
 
 .wtab {
   flex: 1;
-  padding: 10px;
-  border: 1px solid var(--border);
+  padding: 10px 8px;
+  border: none;
   background: transparent;
   color: var(--muted);
   border-radius: 10px;
   cursor: pointer;
   font-size: 12px;
+  font-weight: 600;
   text-transform: capitalize;
+  transition: all 0.2s;
 }
 
 .wtab.active {
-  border-color: var(--cyan);
-  color: var(--cyan);
-  background: rgba(0,229,255,0.08);
+  color: #fff;
+  background: linear-gradient(135deg, rgba(0,229,255,0.25), rgba(168,85,247,0.2));
+  box-shadow: 0 2px 12px rgba(0,229,255,0.15);
 }
 
 .wallet-card, .task-card {

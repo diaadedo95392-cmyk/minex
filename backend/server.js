@@ -110,7 +110,8 @@ function getPublicSettings() {
     depositAddress: process.env.DEPOSIT_ADDRESS,
     depositRateMn: Number(process.env.DEPOSIT_RATE_MN || 1000),
     minWithdrawGram: Number(process.env.MIN_WITHDRAW_GRAM || 0.001),
-    dailyMineRate: Number(process.env.DAILY_MINE_GRAM_PER_100_MN || 0.04),
+    dailyMineRate: Number(process.env.DAILY_MINE_GRAM_PER_1000_MN || process.env.DAILY_MINE_GRAM_PER_100_MN || 0.04),
+    dailyMinePerMn: 1000,
     referralBonus: Number(process.env.REFERRAL_BONUS_MN || 50),
     referralPercent: Number(process.env.REFERRAL_PERCENT || 5),
     botUsername: 'Minexnbot'
@@ -348,7 +349,7 @@ app.post('/api/admin/settings', (req, res) => {
   const { depositRateMn, minWithdrawGram, dailyMineRate, referralBonus, referralPercent } = req.body;
   if (depositRateMn) process.env.DEPOSIT_RATE_MN = String(depositRateMn);
   if (minWithdrawGram) process.env.MIN_WITHDRAW_GRAM = String(minWithdrawGram);
-  if (dailyMineRate) process.env.DAILY_MINE_GRAM_PER_100_MN = String(dailyMineRate);
+  if (dailyMineRate) process.env.DAILY_MINE_GRAM_PER_1000_MN = String(dailyMineRate);
   if (referralBonus) process.env.REFERRAL_BONUS_MN = String(referralBonus);
   if (referralPercent) process.env.REFERRAL_PERCENT = String(referralPercent);
   res.json({ settings: getPublicSettings() });

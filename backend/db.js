@@ -186,14 +186,31 @@ function logReferralEarning(referrerId, fromUserId, mn, gram, type) {
 }
 
 function dailyMineReward(mnBalance) {
-  const rate = Number(process.env.DAILY_MINE_GRAM_PER_100_MN || 0.04);
-  return (mnBalance / 100) * rate;
+  const rate = Number(process.env.DAILY_MINE_GRAM_PER_1000_MN || process.env.DAILY_MINE_GRAM_PER_100_MN || 0.04);
+  return (mnBalance / 1000) * rate;
+}
+
+function getAvailableTaskCount(userId) {
+  const row = db.prepare(
+    `SELECT COUNT(*) as c FROM tasks t
+     WHERE t.active = 1 AND NOT EXISTS (
+       SELECT 1 FROM task_completions tc WHERE tc.user_id = ? AND tc.task_id = t.id
+     )`
+  ).get(String(userId));
+  return row?.c || 0;
 }
 
 function claimDailyMine(telegramId) {
   const user = getUser(telegramId);
   if (!user) return { error: 'User not found' };
-  if (user.mn_balance <= 0) return { error: 'Deposit MN first to start mining' };
+  if (user.mn_balance <= 0) {
+    const availableTasks = getAvailableTaskCount(telegramId);
+    return {
+      error: 'Complete Tasks to earn MN and unlock daily mining',
+      code: 'needs_tasks',
+      availableTasks
+    };
+  }
 
   const now = Math.floor(Date.now() / 1000);
   const last = user.last_mine_at || 0;
