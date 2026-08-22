@@ -1,5 +1,6 @@
 import { TonConnectUI } from '@tonconnect/ui';
 import { t, LANGS, isRtl } from './i18n.js';
+import { showRewardAd } from './adsgram.js';
 
 const tg = window.Telegram?.WebApp;
 
@@ -624,11 +625,23 @@ window.setWalletSub = (sub) => {
   render();
 };
 
+async function requireRewardAd() {
+  try {
+    await showRewardAd();
+    return true;
+  } catch (result) {
+    if (result?.error) toast(tr('adLoadError'));
+    else toast(tr('adNotCompleted'));
+    return false;
+  }
+}
+
 window.claimMine = async () => {
   if (state.user.mnBalance <= 0) {
     window.goToTasks();
     return;
   }
+  if (!await requireRewardAd()) return;
   try {
     const data = await api('/mine', { method: 'POST', body: '{}' });
     state.user = data.user;
@@ -760,6 +773,7 @@ window.openTaskLink = (e, url) => {
 };
 
 window.completeTask = async (id) => {
+  if (!await requireRewardAd()) return;
   try {
     const data = await api('/tasks/complete', { method: 'POST', body: JSON.stringify({ taskId: id }) });
     state.user = data.user;
