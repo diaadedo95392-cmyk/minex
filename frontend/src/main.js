@@ -27,7 +27,7 @@ async function initTonConnect() {
           body: JSON.stringify({ address: wallet.account.address })
         });
         state.user = data.user;
-        toast('Wallet connected!');
+        toast(tr('walletConnected'));
         if (state.tab === 'wallet') render();
       } else {
         const data = await api('/wallet/disconnect', { method: 'POST', body: '{}' });
@@ -66,8 +66,8 @@ const state = {
   userSearch: ''
 };
 
-function tr(key) {
-  return t(key, state.lang);
+function tr(key, vars) {
+  return t(key, state.lang, vars);
 }
 
 function getTelegramId() {
@@ -93,7 +93,7 @@ async function api(path, opts = {}) {
   };
   const res = await fetch(`/api${path}`, { ...opts, headers: { ...headers, ...opts.headers } });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Request failed');
+  if (!res.ok) throw new Error(data.error || tr('requestFailed'));
   return data;
 }
 
@@ -102,7 +102,7 @@ function fmt(n, d = 4) {
 }
 
 function copyText(text) {
-  navigator.clipboard.writeText(text).then(() => toast('Copied!'));
+  navigator.clipboard.writeText(text).then(() => toast(tr('copied')));
 }
 
 function toast(msg) {
@@ -115,7 +115,7 @@ function toast(msg) {
 
 function timeLeft(ts) {
   const diff = ts - Math.floor(Date.now() / 1000);
-  if (diff <= 0) return 'Ready';
+  if (diff <= 0) return tr('ready');
   const h = Math.floor(diff / 3600);
   const m = Math.floor((diff % 3600) / 60);
   const s = diff % 60;
@@ -233,7 +233,7 @@ async function mountTonConnectButton() {
     btn.id = 'tc-official';
     btn.type = 'button';
     btn.className = 'btn-ton-connect';
-    btn.textContent = ui.connected || state.user?.walletAddress ? 'Manage / Change Wallet' : 'Connect Wallet';
+    btn.textContent = ui.connected || state.user?.walletAddress ? tr('manageWallet') : tr('connectWallet');
     btn.onclick = async () => {
       try {
         if (ui.connected) {
@@ -242,14 +242,14 @@ async function mountTonConnectButton() {
           await ui.openModal();
         }
       } catch (e) {
-        toast(e.message || 'Wallet connection failed');
+        toast(e.message || tr('walletConnectFailed'));
       }
     };
     el.appendChild(btn);
   } catch (e) {
-    el.innerHTML = `<p class="hint">Could not load TonConnect. Use manual address:</p>
-      <input type="text" id="walletAddr" class="input" placeholder="UQ... wallet address" />
-      <button class="btn-primary" onclick="window.connectWalletManual()">Save Address</button>`;
+    el.innerHTML = `<p class="hint">${tr('tonConnectFail')}</p>
+      <input type="text" id="walletAddr" class="input" placeholder="${tr('walletPlaceholder')}" />
+      <button class="btn-primary" onclick="window.connectWalletManual()">${tr('saveAddress')}</button>`;
   }
 }
 
@@ -264,8 +264,8 @@ function renderSubscribeGate() {
   return `
     <div class="gate">
       <div class="gate-icon">📢</div>
-      <h2>Subscribe Required</h2>
-      <p>Join these channels to access Minex</p>
+      <h2>${tr('subscribeRequired')}</h2>
+      <p>${tr('subscribeHint')}</p>
       <div class="gate-list">
         ${state.channels.map(ch => `
           <a href="${ch.url}" target="_blank" class="gate-channel ${ch.subscribed ? 'done' : ''}">
@@ -273,7 +273,7 @@ function renderSubscribeGate() {
           </a>
         `).join('')}
       </div>
-      <button class="btn-primary" onclick="window.checkSubs()">Check Subscription</button>
+      <button class="btn-primary" onclick="window.checkSubs()">${tr('checkSubscription')}</button>
     </div>
   `;
 }
@@ -303,19 +303,19 @@ function renderMine() {
   let actionBtn = '';
   if (noBalance) {
     actionBtn = `<button class="btn-claim btn-tasks" onclick="window.goToTasks()">
-      📋 Complete Tasks to Earn MN
+      📋 ${tr('completeTasks')}
     </button>
-    <p class="mine-hint">Earn MN from tasks, referrals & promo codes — then claim daily Gram rewards</p>`;
+    <p class="mine-hint">${tr('mineHintEarn')}</p>`;
   } else if (onCooldown) {
     actionBtn = `<button class="btn-claim disabled" disabled>
-      ⏳ Next claim in ${timeLeft(next)}
+      ⏳ ${tr('nextClaim')} ${timeLeft(next)}
     </button>
-    <p class="mine-hint">Come back every 24h to collect your daily reward</p>`;
+    <p class="mine-hint">${tr('mineHint24h')}</p>`;
   } else {
     actionBtn = `<button class="btn-claim" onclick="window.claimMine()">
-      ⛏️ Claim Daily Reward
+      ⛏️ ${tr('claimDaily')}
     </button>
-    <p class="mine-hint">Tap to collect — resets every 24 hours</p>`;
+    <p class="mine-hint">${tr('mineHintTap')}</p>`;
   }
 
   const particles = Array.from({ length: 12 }, (_, i) =>
@@ -326,12 +326,12 @@ function renderMine() {
     <div class="balance-card glass shine">
       <div class="balance-row">
         <div class="balance-item">
-          <span class="label">MN Balance</span>
+          <span class="label">${tr('mnBalance')}</span>
           <span class="value cyan">${fmt(u.mnBalance, 2)}</span>
         </div>
         <div class="divider"></div>
         <div class="balance-item">
-          <span class="label">Gram Balance</span>
+          <span class="label">${tr('gramBalance')}</span>
           <span class="value purple">${fmt(u.gramBalance, 4)}</span>
         </div>
       </div>
@@ -343,11 +343,11 @@ function renderMine() {
         <div class="orbit-core">
           <div class="core-glow"></div>
           <div class="mine-rate">${noBalance ? '—' : fmt(u.dailyReward, 4)}</div>
-          <div class="mine-label">${noBalance ? 'No MN yet' : 'Gram / 24h'}</div>
+          <div class="mine-label">${noBalance ? tr('noMnYet') : tr('gramPer24h')}</div>
         </div>
         ${!noBalance ? `<div class="particles">${particles}</div>` : ''}
       </div>
-      <p class="mine-info">${rate} Gram every 24h per <b>${perThousand} MN</b></p>
+      <p class="mine-info">${rate} ${tr('mineRateInfo')} <b>${perThousand} MN</b></p>
       ${actionBtn}
     </div>
   `;
@@ -355,18 +355,18 @@ function renderMine() {
 
 function taskTypeMeta(type) {
   const map = {
-    channel: { icon: '📢', label: 'Channel' },
-    group: { icon: '👥', label: 'Group' },
-    bot: { icon: '🤖', label: 'Bot' },
-    youtube: { icon: '▶️', label: 'YouTube' },
-    twitter: { icon: '𝕏', label: 'Twitter' },
-    link: { icon: '🔗', label: 'Link' }
+    channel: { icon: '📢', label: tr('taskChannel') },
+    group: { icon: '👥', label: tr('taskGroup') },
+    bot: { icon: '🤖', label: tr('taskBot') },
+    youtube: { icon: '▶️', label: tr('taskYoutube') },
+    twitter: { icon: '𝕏', label: tr('taskTwitter') },
+    link: { icon: '🔗', label: tr('taskLink') }
   };
   return map[type] || map.link;
 }
 
 function renderTasks() {
-  if (!state.tasks.length) return '<div class="empty glass">No tasks yet — check back soon</div>';
+  if (!state.tasks.length) return `<div class="empty glass">${tr('noTasks')}</div>`;
   return state.tasks.map(t => {
     const meta = taskTypeMeta(t.type);
     const done = Number(t.completed) === 1;
@@ -382,10 +382,10 @@ function renderTasks() {
         </div>
         ${t.description ? `<p>${t.description}</p>` : ''}
         <div class="task-actions">
-          ${t.url && !done ? `<a href="${t.url}" target="_blank" class="btn-open" onclick="window.openTaskLink(event, '${t.url}')">Open</a>` : ''}
+          ${t.url && !done ? `<a href="${t.url}" target="_blank" class="btn-open" onclick="window.openTaskLink(event, '${t.url}')">${tr('open')}</a>` : ''}
           ${done
-            ? `<button class="btn-sm done" disabled>✅ Done</button>`
-            : `<button class="btn-sm verify" onclick="window.completeTask(${t.id})">${needsVerify ? 'Verify' : 'Claim'}</button>`
+            ? `<button class="btn-sm done" disabled>✅ ${tr('done')}</button>`
+            : `<button class="btn-sm verify" onclick="window.completeTask(${t.id})">${needsVerify ? tr('verify') : tr('claim')}</button>`
           }
         </div>
       </div>
@@ -396,9 +396,9 @@ function renderTasks() {
 function renderWallet() {
   const u = state.user;
   const subs = [
-    { id: 'connect', label: 'Connect' },
-    { id: 'deposit', label: 'Deposit' },
-    { id: 'withdraw', label: 'Withdraw' }
+    { id: 'connect', label: tr('connect') },
+    { id: 'deposit', label: tr('deposit') },
+    { id: 'withdraw', label: tr('withdraw') }
   ];
   return `
     <div class="wallet-tabs">
@@ -414,21 +414,21 @@ function renderDeposit(u) {
   const addr = state.settings.depositAddress || '';
   return `
     <div class="wallet-card glass shine">
-      <h3>📥 Deposit TON</h3>
-      <p class="hint">Send TON with your unique memo. Auto-credited in seconds.</p>
+      <h3>📥 ${tr('depositTon')}</h3>
+      <p class="hint">${tr('depositHint')}</p>
       <div class="field">
-        <label>Address</label>
+        <label>${tr('address')}</label>
         <div class="copy-field" onclick="copyText('${addr}')">
           <code>${addr}</code><span>📋</span>
         </div>
       </div>
       <div class="field">
-        <label>Your Memo (required)</label>
+        <label>${tr('yourMemo')}</label>
         <div class="copy-field highlight" onclick="copyText('${u.depositMemo}')">
           <code>${u.depositMemo}</code><span>📋</span>
         </div>
       </div>
-      <p class="rate">Rate: 1 TON = ${state.settings.depositRateMn} MN</p>
+      <p class="rate">${tr('rate')} ${state.settings.depositRateMn} MN</p>
     </div>
   `;
 }
@@ -437,21 +437,21 @@ function renderWithdraw(u) {
   const connected = !!u.walletAddress;
   return `
     <div class="wallet-card glass shine">
-      <h3>💰 Withdraw Gram</h3>
+      <h3>💰 ${tr('withdrawGram')}</h3>
       ${connected
         ? `<div class="connected-box">
             <span class="dot"></span>
             <div>
-              <small>Withdraw to</small>
+              <small>${tr('withdrawTo')}</small>
               <code>${shortAddr(u.walletAddress)}</code>
             </div>
           </div>
-          <div class="balance-sm">Available: <b>${fmt(u.gramBalance, 4)} Gram</b></div>
-          <input type="number" id="withdrawAmt" class="input" placeholder="Amount in Gram" step="0.001" min="${state.settings.minWithdrawGram}" />
-          <button class="btn-primary" onclick="window.doWithdraw()">Withdraw Now</button>
-          <p class="rate">Sent directly to your connected wallet · Min ${state.settings.minWithdrawGram} Gram</p>`
-        : `<p class="hint">Connect your TON wallet first — then enter amount and withdraw.</p>
-          <button class="btn-claim" onclick="window.setWalletSub('connect')">🔗 Connect Wallet</button>`
+          <div class="balance-sm">${tr('available')}: <b>${fmt(u.gramBalance, 4)} Gram</b></div>
+          <input type="number" id="withdrawAmt" class="input" placeholder="${tr('amountGram')}" step="0.001" min="${state.settings.minWithdrawGram}" />
+          <button class="btn-primary" onclick="window.doWithdraw()">${tr('withdrawNow')}</button>
+          <p class="rate">${tr('withdrawDirect')} ${state.settings.minWithdrawGram} Gram</p>`
+        : `<p class="hint">${tr('connectFirst')}</p>
+          <button class="btn-claim" onclick="window.setWalletSub('connect')">🔗 ${tr('connectWallet')}</button>`
       }
     </div>
   `;
@@ -460,21 +460,21 @@ function renderWithdraw(u) {
 function renderConnect(u) {
   return `
     <div class="wallet-card glass shine connect-card">
-      <h3>🔗 Connect Wallet</h3>
-      <p class="hint">Official TonConnect — TON Keeper, Telegram Wallet & more</p>
+      <h3>🔗 ${tr('connectWallet')}</h3>
+      <p class="hint">${tr('connectHint')}</p>
       ${u.walletAddress
         ? `<div class="connected-box">
             <span class="dot"></span>
             <div>
-              <small>Connected</small>
+              <small>${tr('connected')}</small>
               <code>${shortAddr(u.walletAddress)}</code>
             </div>
           </div>`
-        : `<p class="connect-lead">Link your wallet once — withdrawals go there automatically</p>`
+        : `<p class="connect-lead">${tr('connectLead')}</p>`
       }
       <div id="ton-connect-button" class="ton-connect-wrap"></div>
       ${u.walletAddress
-        ? `<button class="btn-sm disconnect-btn" onclick="window.disconnectWallet()">Disconnect</button>`
+        ? `<button class="btn-sm disconnect-btn" onclick="window.disconnectWallet()">${tr('disconnect')}</button>`
         : ''
       }
     </div>
@@ -484,21 +484,21 @@ function renderConnect(u) {
 function renderReferrals() {
   return `
     <div class="wallet-card glass">
-      <h3>👥 Referral Program</h3>
+      <h3>👥 ${tr('referralProgram')}</h3>
       <div class="ref-stats">
-        <div><span>${state.refStats.count || 0}</span><small>Referrals</small></div>
-        <div><span>${fmt(state.refStats.earnedMn || 0, 0)}</span><small>MN earned</small></div>
-        <div><span>${fmt(state.refStats.earnedGram || 0, 4)}</span><small>Gram earned</small></div>
+        <div><span>${state.refStats.count || 0}</span><small>${tr('referrals')}</small></div>
+        <div><span>${fmt(state.refStats.earnedMn || 0, 0)}</span><small>${tr('mnEarned')}</small></div>
+        <div><span>${fmt(state.refStats.earnedGram || 0, 4)}</span><small>${tr('gramEarned')}</small></div>
       </div>
-      <p class="hint">Earn <b>${state.settings.referralBonus} MN</b> per signup + <b>${state.settings.referralPercent}%</b> of their daily mining</p>
+      <p class="hint">${tr('referralHint', { bonus: state.settings.referralBonus, percent: state.settings.referralPercent })}</p>
       <div class="copy-field" onclick="copyText('${state.refLink}')">
-        <code>${state.refLink || 'Loading...'}</code><span>📋</span>
+        <code>${state.refLink || tr('loading')}</code><span>📋</span>
       </div>
-      <button class="btn-sm" onclick="window.shareRef()">Share Link</button>
+      <button class="btn-sm" onclick="window.shareRef()">${tr('shareLink')}</button>
     </div>
     ${state.referrals.length ? state.referrals.map(r => `
       <div class="ref-item glass">${r.firstName || r.username || r.telegramId} — ${fmt(r.mnBalance, 0)} MN</div>
-    `).join('') : '<div class="empty">No referrals yet — share your link!</div>'}
+    `).join('') : `<div class="empty">${tr('noReferrals')}</div>`}
   `;
 }
 
@@ -532,7 +532,7 @@ window.setLanguage = async (code) => {
     state.lang = code;
     document.documentElement.lang = code;
     document.documentElement.dir = isRtl(code) ? 'rtl' : 'ltr';
-    toast(tr('settingsTitle') + ' ✓');
+    toast(tr('settingsSaved'));
     render();
   } catch (e) { toast(e.message); }
 };
@@ -542,15 +542,15 @@ function renderPromo() {
   return `
     <div class="wallet-card glass shine">
       <h3>🎁 ${tr('usePromo')}</h3>
-      <input type="text" id="promoCode" class="input" placeholder="Enter code" />
+      <input type="text" id="promoCode" class="input" placeholder="${tr('enterCode')}" />
       <button class="btn-primary" onclick="window.usePromo()">${tr('claimReward')}</button>
     </div>
     <div class="wallet-card glass shine">
       <h3>🎫 ${tr('createPromo')}</h3>
       <p class="hint">${tr('yourBalance')} <b class="cyan">${fmt(bal, 2)} MN</b></p>
-      <input type="text" id="newPromoCode" class="input" placeholder="Code name" />
-      <input type="number" id="newPromoAmt" class="input" placeholder="MN per person" min="1" step="1" oninput="window.updatePromoCost()" />
-      <input type="number" id="newPromoUses" class="input" placeholder="People" min="1" step="1" oninput="window.updatePromoCost()" />
+      <input type="text" id="newPromoCode" class="input" placeholder="${tr('codeName')}" />
+      <input type="number" id="newPromoAmt" class="input" placeholder="${tr('mnPerPerson')}" min="1" step="1" oninput="window.updatePromoCost()" />
+      <input type="number" id="newPromoUses" class="input" placeholder="${tr('peopleCount')}" min="1" step="1" oninput="window.updatePromoCost()" />
       <p class="promo-cost" id="promoCostPreview">${tr('totalCost')} —</p>
       <button class="btn-primary" onclick="window.createPromo()">${tr('createPromoBtn')}</button>
     </div>
@@ -587,7 +587,7 @@ window.claimMine = async () => {
   try {
     const data = await api('/mine', { method: 'POST', body: '{}' });
     state.user = data.user;
-    toast(`+${fmt(data.reward, 4)} Gram claimed!`);
+    toast(tr('gramClaimed', { amount: fmt(data.reward, 4) }));
     render();
   } catch (e) {
     if (e.message?.toLowerCase().includes('task')) window.goToTasks();
@@ -599,36 +599,36 @@ window.goToTasks = async () => {
   state.tab = 'tasks';
   await loadTasks();
   render();
-  toast('Complete tasks to earn MN!');
+  toast(tr('completeTasksToast'));
 };
 
 window.doWithdraw = async () => {
   if (!state.user?.walletAddress) {
     state.walletSub = 'connect';
     render();
-    toast('Connect wallet first');
+    toast(tr('connectWalletFirst'));
     return;
   }
   const amt = document.getElementById('withdrawAmt').value;
   if (!amt || Number(amt) <= 0) {
-    toast('Enter amount');
+    toast(tr('enterAmount'));
     return;
   }
   try {
     const data = await api('/withdraw', { method: 'POST', body: JSON.stringify({ amount: Number(amt) }) });
     state.user = data.user;
-    toast('Withdrawal sent to your wallet!');
+    toast(tr('withdrawalSent'));
     render();
   } catch (e) { toast(e.message); }
 };
 
 window.connectWalletManual = async () => {
   const addr = document.getElementById('walletAddr')?.value?.trim();
-  if (!addr) return toast('Enter wallet address');
+  if (!addr) return toast(tr('enterWalletAddress'));
   try {
     const data = await api('/wallet/connect', { method: 'POST', body: JSON.stringify({ address: addr }) });
     state.user = data.user;
-    toast('Wallet connected!');
+    toast(tr('walletConnected'));
     render();
   } catch (e) { toast(e.message); }
 };
@@ -642,7 +642,7 @@ window.disconnectWallet = async () => {
       state.user = data.user;
       render();
     }
-    toast('Wallet disconnected');
+    toast(tr('walletDisconnected'));
   } catch (e) { toast(e.message); }
 };
 
@@ -653,7 +653,7 @@ window.usePromo = async () => {
   try {
     const data = await api('/promo/use', { method: 'POST', body: JSON.stringify({ code }) });
     state.user = data.user;
-    toast(`Claimed! +${data.rewardMn} MN`);
+    toast(tr('claimedMn', { amount: data.rewardMn }));
     render();
   } catch (e) { toast(e.message); }
 };
@@ -663,12 +663,12 @@ window.createPromo = async () => {
   const rewardMn = Number(document.getElementById('newPromoAmt').value);
   const maxUses = Number(document.getElementById('newPromoUses').value);
   if (!code || !rewardMn || !maxUses) {
-    toast('Fill code, MN amount, and people count');
+    toast(tr('fillPromoFields'));
     return;
   }
   const total = rewardMn * maxUses;
   if (total > (state.user?.mnBalance || 0)) {
-    toast(`Need ${total} MN (you have ${fmt(state.user.mnBalance, 2)})`);
+    toast(tr('needMn', { total, have: fmt(state.user.mnBalance, 2) }));
     return;
   }
   try {
@@ -678,7 +678,7 @@ window.createPromo = async () => {
     });
     state.user = data.user;
     state.myPromos = data.promos;
-    toast(`Promo created! Locked ${data.totalCost} MN`);
+    toast(tr('promoCreatedLocked', { cost: data.totalCost }));
     render();
   } catch (e) { toast(e.message); }
 };
@@ -690,7 +690,7 @@ window.updatePromoCost = () => {
   if (!el) return;
   const total = amt * uses;
   const ok = total > 0 && total <= (state.user?.mnBalance || 0);
-  el.textContent = total > 0 ? `Total cost: ${total} MN` : 'Total cost: —';
+  el.textContent = total > 0 ? `${tr('totalCost')} ${total} MN` : `${tr('totalCost')} —`;
   el.style.color = ok || total === 0 ? '' : '#ff6b8a';
 };
 
@@ -705,7 +705,7 @@ window.completeTask = async (id) => {
   try {
     const data = await api('/tasks/complete', { method: 'POST', body: JSON.stringify({ taskId: id }) });
     state.user = data.user;
-    toast(`Verified! +${data.rewardMn} MN`);
+    toast(tr('verifiedMn', { amount: data.rewardMn }));
     await loadTasks();
     render();
   } catch (e) { toast(e.message); }
@@ -719,7 +719,7 @@ window.checkSubs = async () => {
 window.shareRef = () => {
   const link = state.refLink;
   if (tg?.openTelegramLink) {
-    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=Join Minex and earn MN!`);
+    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(tr('shareRefText'))}`);
   } else {
     copyText(link);
   }

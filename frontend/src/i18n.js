@@ -43,7 +43,21 @@ const dict = {
     hotWallet: 'Hot Wallet', totalUsers: 'Users', createPromoAdmin: 'Create Promo Code',
     walletConnected: 'Wallet connected!', walletDisconnected: 'Wallet disconnected',
     withdrawalSent: 'Withdrawal sent to your wallet!', connectWalletFirst: 'Connect wallet first',
-    copied: 'Copied!', promoCreated: 'Promo created!', verified: 'Verified!'
+    copied: 'Copied!', promoCreated: 'Promo created!', verified: 'Verified!',
+    ready: 'Ready', walletConnectFailed: 'Wallet connection failed',
+    tonConnectFail: 'Could not load TonConnect. Use manual address:',
+    walletPlaceholder: 'UQ... wallet address', saveAddress: 'Save Address',
+    withdrawGram: 'Withdraw Gram', amountGram: 'Amount in Gram', loading: 'Loading...',
+    referralHint: 'Earn {bonus} MN per signup + {percent}% of their daily mining',
+    enterCode: 'Enter code', codeName: 'Code name', mnPerPerson: 'MN per person', peopleCount: 'People',
+    gramClaimed: '+{amount} Gram claimed!', completeTasksToast: 'Complete tasks to earn MN!',
+    enterAmount: 'Enter amount', enterWalletAddress: 'Enter wallet address',
+    claimedMn: 'Claimed! +{amount} MN', fillPromoFields: 'Fill code, MN amount, and people count',
+    needMn: 'Need {total} MN (you have {have})', promoCreatedLocked: 'Promo created! Locked {cost} MN',
+    verifiedMn: 'Verified! +{amount} MN', taskChannel: 'Channel', taskGroup: 'Group', taskBot: 'Bot',
+    taskYoutube: 'YouTube', taskTwitter: 'Twitter', taskLink: 'Link',
+    shareRefText: 'Join Minex and earn MN!', requestFailed: 'Request failed',
+    settingsSaved: 'Settings saved ✓'
   },
   ar: {
     logoSub: 'اكسب MN · اسحب Gram',
@@ -82,7 +96,21 @@ const dict = {
     hotWallet: 'محفظة السحب', totalUsers: 'المستخدمين', createPromoAdmin: 'إنشاء برومو كود',
     walletConnected: 'تم ربط المحفظة!', walletDisconnected: 'تم فك الربط',
     withdrawalSent: 'تم الإرسال لمحفظتك!', connectWalletFirst: 'اربط المحفظة أولاً',
-    copied: 'تم النسخ!', promoCreated: 'تم إنشاء البرومو!', verified: 'تم التحقق!'
+    copied: 'تم النسخ!', promoCreated: 'تم إنشاء البرومو!', verified: 'تم التحقق!',
+    ready: 'جاهز', walletConnectFailed: 'فشل ربط المحفظة',
+    tonConnectFail: 'تعذر تحميل TonConnect. استخدم العنوان يدوياً:',
+    walletPlaceholder: 'عنوان المحفظة UQ...', saveAddress: 'حفظ العنوان',
+    withdrawGram: 'سحب Gram', amountGram: 'المبلغ بـ Gram', loading: 'جاري التحميل...',
+    referralHint: 'اكسب {bonus} MN لكل تسجيل + {percent}% من تعدينهم اليومي',
+    enterCode: 'أدخل الكود', codeName: 'اسم الكود', mnPerPerson: 'MN لكل شخص', peopleCount: 'عدد الأشخاص',
+    gramClaimed: '+{amount} Gram تم الجمع!', completeTasksToast: 'أكمل المهام لكسب MN!',
+    enterAmount: 'أدخل المبلغ', enterWalletAddress: 'أدخل عنوان المحفظة',
+    claimedMn: 'تم! +{amount} MN', fillPromoFields: 'أكمل الكود والمبلغ وعدد الأشخاص',
+    needMn: 'تحتاج {total} MN (لديك {have})', promoCreatedLocked: 'تم إنشاء البرومو! تم حجز {cost} MN',
+    verifiedMn: 'تم التحقق! +{amount} MN', taskChannel: 'قناة', taskGroup: 'مجموعة', taskBot: 'بوت',
+    taskYoutube: 'يوتيوب', taskTwitter: 'تويتر', taskLink: 'رابط',
+    shareRefText: 'انضم لـ Minex واكسب MN!', requestFailed: 'فشل الطلب',
+    settingsSaved: 'تم حفظ الإعدادات ✓'
   },
   fa: {
     logoSub: 'MN بساز · Gram برداشت',
@@ -121,7 +149,21 @@ const dict = {
     hotWallet: 'کیف پول سرد', totalUsers: 'کاربران', createPromoAdmin: 'ایجاد پرومو',
     walletConnected: 'کیف پول متصل شد!', walletDisconnected: 'قطع شد',
     withdrawalSent: 'به کیف پول ارسال شد!', connectWalletFirst: 'اول کیف پول را متصل کن',
-    copied: 'کپی شد!', promoCreated: 'پرومو ایجاد شد!', verified: 'تأیید شد!'
+    copied: 'کپی شد!', promoCreated: 'پرومو ایجاد شد!', verified: 'تأیید شد!',
+    ready: 'آماده', walletConnectFailed: 'اتصال کیف پول ناموفق',
+    tonConnectFail: 'TonConnect بارگذاری نشد. آدرس را دستی وارد کنید:',
+    walletPlaceholder: 'آدرس کیف پول UQ...', saveAddress: 'ذخیره آدرس',
+    withdrawGram: 'برداشت Gram', amountGram: 'مبلغ به Gram', loading: 'در حال بارگذاری...',
+    referralHint: '{bonus} MN برای هر ثبت‌نام + {percent}% از استخراج روزانه آن‌ها',
+    enterCode: 'کد را وارد کنید', codeName: 'نام کد', mnPerPerson: 'MN برای هر نفر', peopleCount: 'تعداد نفرات',
+    gramClaimed: '+{amount} Gram دریافت شد!', completeTasksToast: 'وظایف را انجام بده و MN بگیر!',
+    enterAmount: 'مبلغ را وارد کنید', enterWalletAddress: 'آدرس کیف پول را وارد کنید',
+    claimedMn: 'دریافت شد! +{amount} MN', fillPromoFields: 'کد، مبلغ MN و تعداد را پر کنید',
+    needMn: 'نیاز به {total} MN (دارید {have})', promoCreatedLocked: 'پرومو ایجاد شد! {cost} MN قفل شد',
+    verifiedMn: 'تأیید شد! +{amount} MN', taskChannel: 'کانال', taskGroup: 'گروه', taskBot: 'ربات',
+    taskYoutube: 'یوتیوب', taskTwitter: 'توییتر', taskLink: 'لینک',
+    shareRefText: 'به Minex بپیوند و MN بگیر!', requestFailed: 'درخواست ناموفق',
+    settingsSaved: 'تنظیمات ذخیره شد ✓'
   },
   ru: {
     logoSub: 'Заработай MN · Вывод Gram',
@@ -160,12 +202,30 @@ const dict = {
     hotWallet: 'Горячий кошелёк', totalUsers: 'Пользователи', createPromoAdmin: 'Создать промо',
     walletConnected: 'Кошелёк подключён!', walletDisconnected: 'Отключён',
     withdrawalSent: 'Отправлено на кошелёк!', connectWalletFirst: 'Сначала подключи кошелёк',
-    copied: 'Скопировано!', promoCreated: 'Промо создано!', verified: 'Проверено!'
+    copied: 'Скопировано!', promoCreated: 'Промо создано!', verified: 'Проверено!',
+    ready: 'Готово', walletConnectFailed: 'Не удалось подключить кошелёк',
+    tonConnectFail: 'TonConnect не загрузился. Введите адрес вручную:',
+    walletPlaceholder: 'Адрес кошелька UQ...', saveAddress: 'Сохранить адрес',
+    withdrawGram: 'Вывод Gram', amountGram: 'Сумма в Gram', loading: 'Загрузка...',
+    referralHint: '{bonus} MN за регистрацию + {percent}% их дневного майнинга',
+    enterCode: 'Введите код', codeName: 'Название кода', mnPerPerson: 'MN на человека', peopleCount: 'Количество',
+    gramClaimed: '+{amount} Gram получено!', completeTasksToast: 'Выполни задания для MN!',
+    enterAmount: 'Введите сумму', enterWalletAddress: 'Введите адрес кошелька',
+    claimedMn: 'Получено! +{amount} MN', fillPromoFields: 'Заполни код, MN и количество',
+    needMn: 'Нужно {total} MN (у вас {have})', promoCreatedLocked: 'Промо создано! Заблокировано {cost} MN',
+    verifiedMn: 'Проверено! +{amount} MN', taskChannel: 'Канал', taskGroup: 'Группа', taskBot: 'Бот',
+    taskYoutube: 'YouTube', taskTwitter: 'Twitter', taskLink: 'Ссылка',
+    shareRefText: 'Присоединись к Minex и заработай MN!', requestFailed: 'Запрос не выполнен',
+    settingsSaved: 'Настройки сохранены ✓'
   }
 };
 
-export function t(key, lang = 'en') {
-  return dict[lang]?.[key] || dict.en[key] || key;
+export function t(key, lang = 'en', vars = {}) {
+  let s = dict[lang]?.[key] || dict.en[key] || key;
+  for (const [k, v] of Object.entries(vars)) {
+    s = s.replace(`{${k}}`, String(v));
+  }
+  return s;
 }
 
 export function isRtl(lang) {
