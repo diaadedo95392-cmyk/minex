@@ -17,15 +17,13 @@ html, body {
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
-  min-height: 100dvh;
   overflow-x: hidden;
 }
 
 #app {
   position: relative;
   min-height: 100vh;
-  min-height: 100dvh;
-  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(96px + var(--safe-bottom, 0px));
 }
 
 .bg-grid {
@@ -85,7 +83,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 20px 10px;
+  padding: calc(14px + var(--safe-top, 0px)) 20px 10px;
 }
 
 .logo {
@@ -405,7 +403,7 @@ html, body {
 
 .nav {
   position: fixed;
-  bottom: 14px;
+  bottom: calc(12px + var(--safe-bottom, 0px));
   left: 12px;
   right: 12px;
   display: flex;

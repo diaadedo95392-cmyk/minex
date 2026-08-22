@@ -2,16 +2,28 @@ import { TonConnectUI } from '@tonconnect/ui';
 import { t, LANGS, isRtl } from './i18n.js';
 
 const tg = window.Telegram?.WebApp;
+
+function applyTelegramInsets() {
+  if (!tg) return;
+  const inset = tg.contentSafeAreaInset || tg.safeAreaInset || {};
+  const root = document.documentElement;
+  root.style.setProperty('--safe-top', `${inset.top || 0}px`);
+  root.style.setProperty('--safe-bottom', `${inset.bottom || 0}px`);
+}
+
 if (tg) {
   tg.ready();
   tg.expand();
-  if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
-  if (typeof tg.requestFullscreen === 'function') {
-    try { tg.requestFullscreen(); } catch {}
+  if (tg.isFullscreen && typeof tg.exitFullscreen === 'function') {
+    try { tg.exitFullscreen(); } catch {}
   }
   tg.setHeaderColor('#0a0a12');
   tg.setBackgroundColor('#0a0a12');
-  if (typeof tg.setBottomBarColor === 'function') tg.setBottomBarColor('#0a0a12');
+  applyTelegramInsets();
+  if (typeof tg.onEvent === 'function') {
+    tg.onEvent('contentSafeAreaChanged', applyTelegramInsets);
+    tg.onEvent('safeAreaChanged', applyTelegramInsets);
+  }
 }
 
 let tonConnectUI = null;
