@@ -557,14 +557,77 @@ select.input { appearance: none; }
 .rate { font-size: 12px; color: var(--muted); margin-top: 8px; }
 .balance-sm { margin-bottom: 12px; font-size: 14px; }
 
-.connected {
-  padding: 10px;
+.connected-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
   background: rgba(34,240,255,0.08);
-  border-radius: 10px;
-  font-size: 11px;
-  margin-bottom: 12px;
-  word-break: break-all;
+  border: 1px solid rgba(34,240,255,0.3);
 }
+
+.connected-box .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6dffb0;
+  box-shadow: 0 0 12px #6dffb0;
+  flex-shrink: 0;
+}
+
+.connected-box small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.connected-box code {
+  font-size: 13px;
+  color: var(--cyan);
+}
+
+.connect-lead {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 16px;
+  line-height: 1.45;
+}
+
+.ton-connect-wrap {
+  margin: 8px 0 12px;
+}
+
+.btn-ton-connect {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 14px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #041018;
+  background: linear-gradient(135deg, #22f0ff, #0098ea 45%, #b56bff);
+  background-size: 200% auto;
+  box-shadow: 0 0 28px rgba(0,152,234,0.45);
+  animation: btnGlow 3s ease-in-out infinite;
+}
+
+.btn-ton-connect:active { transform: scale(0.98); }
+
+.disconnect-btn {
+  width: 100%;
+  margin-top: 8px;
+  border-color: rgba(255,107,138,0.4);
+  color: #ff6b8a;
+  background: rgba(255,107,138,0.08);
+}
+
+.connect-card { text-align: left; }
 
 .ref-stats {
   display: flex;

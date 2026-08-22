@@ -162,6 +162,14 @@ app.post('/api/wallet/connect', (req, res) => {
   res.json({ user: sanitizeUser(user) });
 });
 
+app.post('/api/wallet/disconnect', (req, res) => {
+  const id = verifyTelegramUser(req);
+  if (!id) return res.status(401).json({ error: 'Unauthorized' });
+  setWallet(id, null);
+  const user = getUser(id);
+  res.json({ user: sanitizeUser(user) });
+});
+
 app.post('/api/withdraw', async (req, res) => {
   const id = verifyTelegramUser(req);
   if (!id) return res.status(401).json({ error: 'Unauthorized' });

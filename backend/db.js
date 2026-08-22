@@ -448,7 +448,8 @@ function getDeposits(limit = 50) {
 }
 
 function setWallet(userId, address) {
-  db.prepare('UPDATE users SET wallet_address = ? WHERE telegram_id = ?').run(address, String(userId));
+  db.prepare('UPDATE users SET wallet_address = ? WHERE telegram_id = ?')
+    .run(address || null, String(userId));
 }
 
 export {

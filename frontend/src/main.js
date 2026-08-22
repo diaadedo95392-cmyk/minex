@@ -1,3 +1,5 @@
+import { TonConnectUI } from '@tonconnect/ui';
+
 const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
@@ -6,12 +8,50 @@ if (tg) {
   tg.setBackgroundColor('#0a0a12');
 }
 
+let tonConnectUI = null;
+
+async function initTonConnect() {
+  if (tonConnectUI) return tonConnectUI;
+  tonConnectUI = new TonConnectUI({
+    manifestUrl: `${window.location.origin}/tonconnect-manifest.json`,
+    actionsConfiguration: {
+      twaReturnUrl: 'https://t.me/Minexnbot'
+    }
+  });
+  tonConnectUI.onStatusChange(async (wallet) => {
+    try {
+      if (wallet?.account?.address) {
+        const data = await api('/wallet/connect', {
+          method: 'POST',
+          body: JSON.stringify({ address: wallet.account.address })
+        });
+        state.user = data.user;
+        toast('Wallet connected!');
+        if (state.tab === 'wallet') render();
+      } else {
+        const data = await api('/wallet/disconnect', { method: 'POST', body: '{}' });
+        state.user = data.user;
+        if (state.tab === 'wallet') render();
+      }
+    } catch (e) {
+      toast(e.message);
+    }
+  });
+  return tonConnectUI;
+}
+
+function shortAddr(addr) {
+  if (!addr) return '';
+  if (addr.length < 16) return addr;
+  return `${addr.slice(0, 6)}…${addr.slice(-6)}`;
+}
+
 const state = {
   user: null,
   isAdmin: false,
   settings: {},
   tab: 'mine',
-  walletSub: 'deposit',
+  walletSub: 'connect',
   adminTab: 'stats',
   referrals: [],
   refStats: {},
@@ -96,6 +136,7 @@ async function init() {
     state.isAdmin = data.isAdmin;
     state.settings = data.settings;
     await loadChannels();
+    initTonConnect().catch(() => {});
     render();
   } catch (e) {
     document.getElementById('app').innerHTML = `<div class="error">${e.message}</div>`;
@@ -162,6 +203,39 @@ function render() {
       ${navBtn('promo', '🎁', 'Promo')}
     </nav>
   `;
+  if (state.tab === 'wallet' && state.walletSub === 'connect') {
+    mountTonConnectButton();
+  }
+}
+
+async function mountTonConnectButton() {
+  const el = document.getElementById('ton-connect-button');
+  if (!el) return;
+  try {
+    const ui = await initTonConnect();
+    el.innerHTML = '';
+    const btn = document.createElement('button');
+    btn.id = 'tc-official';
+    btn.type = 'button';
+    btn.className = 'btn-ton-connect';
+    btn.textContent = ui.connected || state.user?.walletAddress ? 'Manage / Change Wallet' : 'Connect Wallet';
+    btn.onclick = async () => {
+      try {
+        if (ui.connected) {
+          await ui.openModal();
+        } else {
+          await ui.openModal();
+        }
+      } catch (e) {
+        toast(e.message || 'Wallet connection failed');
+      }
+    };
+    el.appendChild(btn);
+  } catch (e) {
+    el.innerHTML = `<p class="hint">Could not load TonConnect. Use manual address:</p>
+      <input type="text" id="walletAddr" class="input" placeholder="UQ... wallet address" />
+      <button class="btn-primary" onclick="window.connectWalletManual()">Save Address</button>`;
+  }
 }
 
 function navBtn(id, icon, label) {
@@ -305,21 +379,25 @@ function renderTasks() {
 
 function renderWallet() {
   const u = state.user;
-  const subs = ['deposit', 'withdraw', 'connect'];
+  const subs = [
+    { id: 'connect', label: 'Connect' },
+    { id: 'deposit', label: 'Deposit' },
+    { id: 'withdraw', label: 'Withdraw' }
+  ];
   return `
     <div class="wallet-tabs">
-      ${subs.map(s => `<button class="wtab ${state.walletSub === s ? 'active' : ''}" onclick="window.setWalletSub('${s}')">${s}</button>`).join('')}
+      ${subs.map(s => `<button class="wtab ${state.walletSub === s.id ? 'active' : ''}" onclick="window.setWalletSub('${s.id}')">${s.label}</button>`).join('')}
     </div>
+    ${state.walletSub === 'connect' ? renderConnect(u) : ''}
     ${state.walletSub === 'deposit' ? renderDeposit(u) : ''}
     ${state.walletSub === 'withdraw' ? renderWithdraw(u) : ''}
-    ${state.walletSub === 'connect' ? renderConnect(u) : ''}
   `;
 }
 
 function renderDeposit(u) {
   const addr = state.settings.depositAddress || '';
   return `
-    <div class="wallet-card glass">
+    <div class="wallet-card glass shine">
       <h3>📥 Deposit TON</h3>
       <p class="hint">Send TON with your unique memo. Auto-credited in seconds.</p>
       <div class="field">
@@ -340,26 +418,49 @@ function renderDeposit(u) {
 }
 
 function renderWithdraw(u) {
+  const connected = !!u.walletAddress;
   return `
-    <div class="wallet-card glass">
+    <div class="wallet-card glass shine">
       <h3>💰 Withdraw Gram</h3>
-      <p class="hint">Auto-sent to your connected wallet. Memo: @Minexnbot</p>
-      <div class="balance-sm">Available: <b>${fmt(u.gramBalance, 4)} Gram</b></div>
-      <input type="number" id="withdrawAmt" class="input" placeholder="Amount in Gram" step="0.001" min="${state.settings.minWithdrawGram}" />
-      <button class="btn-primary" onclick="window.doWithdraw()">Withdraw</button>
-      <p class="rate">Min: ${state.settings.minWithdrawGram} Gram</p>
+      ${connected
+        ? `<div class="connected-box">
+            <span class="dot"></span>
+            <div>
+              <small>Withdraw to</small>
+              <code>${shortAddr(u.walletAddress)}</code>
+            </div>
+          </div>
+          <div class="balance-sm">Available: <b>${fmt(u.gramBalance, 4)} Gram</b></div>
+          <input type="number" id="withdrawAmt" class="input" placeholder="Amount in Gram" step="0.001" min="${state.settings.minWithdrawGram}" />
+          <button class="btn-primary" onclick="window.doWithdraw()">Withdraw Now</button>
+          <p class="rate">Sent directly to your connected wallet · Min ${state.settings.minWithdrawGram} Gram</p>`
+        : `<p class="hint">Connect your TON wallet first — then enter amount and withdraw.</p>
+          <button class="btn-claim" onclick="window.setWalletSub('connect')">🔗 Connect Wallet</button>`
+      }
     </div>
   `;
 }
 
 function renderConnect(u) {
   return `
-    <div class="wallet-card glass">
+    <div class="wallet-card glass shine connect-card">
       <h3>🔗 Connect Wallet</h3>
-      <p class="hint">TON Keeper or any TON wallet address</p>
-      ${u.walletAddress ? `<div class="connected">✅ ${u.walletAddress}</div>` : ''}
-      <input type="text" id="walletAddr" class="input" placeholder="UQ... wallet address" value="${u.walletAddress || ''}" />
-      <button class="btn-primary" onclick="window.connectWallet()">Save Wallet</button>
+      <p class="hint">Official TonConnect — TON Keeper, Telegram Wallet & more</p>
+      ${u.walletAddress
+        ? `<div class="connected-box">
+            <span class="dot"></span>
+            <div>
+              <small>Connected</small>
+              <code>${shortAddr(u.walletAddress)}</code>
+            </div>
+          </div>`
+        : `<p class="connect-lead">Link your wallet once — withdrawals go there automatically</p>`
+      }
+      <div id="ton-connect-button" class="ton-connect-wrap"></div>
+      ${u.walletAddress
+        ? `<button class="btn-sm disconnect-btn" onclick="window.disconnectWallet()">Disconnect</button>`
+        : ''
+      }
     </div>
   `;
 }
@@ -451,17 +552,28 @@ window.goToTasks = async () => {
 };
 
 window.doWithdraw = async () => {
+  if (!state.user?.walletAddress) {
+    state.walletSub = 'connect';
+    render();
+    toast('Connect wallet first');
+    return;
+  }
   const amt = document.getElementById('withdrawAmt').value;
+  if (!amt || Number(amt) <= 0) {
+    toast('Enter amount');
+    return;
+  }
   try {
     const data = await api('/withdraw', { method: 'POST', body: JSON.stringify({ amount: Number(amt) }) });
     state.user = data.user;
-    toast('Withdrawal sent!');
+    toast('Withdrawal sent to your wallet!');
     render();
   } catch (e) { toast(e.message); }
 };
 
-window.connectWallet = async () => {
-  const addr = document.getElementById('walletAddr').value.trim();
+window.connectWalletManual = async () => {
+  const addr = document.getElementById('walletAddr')?.value?.trim();
+  if (!addr) return toast('Enter wallet address');
   try {
     const data = await api('/wallet/connect', { method: 'POST', body: JSON.stringify({ address: addr }) });
     state.user = data.user;
@@ -469,6 +581,21 @@ window.connectWallet = async () => {
     render();
   } catch (e) { toast(e.message); }
 };
+
+window.disconnectWallet = async () => {
+  try {
+    const ui = await initTonConnect();
+    if (ui.connected) await ui.disconnect();
+    else {
+      const data = await api('/wallet/disconnect', { method: 'POST', body: '{}' });
+      state.user = data.user;
+      render();
+    }
+    toast('Wallet disconnected');
+  } catch (e) { toast(e.message); }
+};
+
+window.connectWallet = window.connectWalletManual;
 
 window.usePromo = async () => {
   const code = document.getElementById('promoCode').value.trim();

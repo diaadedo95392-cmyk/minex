@@ -10,5 +10,8 @@
   },
   "devDependencies": {
     "vite": "^6.0.7"
+  },
+  "dependencies": {
+    "@tonconnect/ui": "^3.0.2"
   }
 }
