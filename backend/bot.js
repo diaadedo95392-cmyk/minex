@@ -1,0 +1,134 @@
+const BOT_TOKEN = process.env.BOT_TOKEN;
+const API = `https://api.telegram.org/bot${BOT_TOKEN}`;
+
+async function tg(method, body = {}) {
+  const res = await fetch(`${API}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.description || 'Telegram API error');
+  return data.result;
+}
+
+export async function sendMessage(chatId, text, extra = {}) {
+  return tg('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', ...extra });
+}
+
+export async function setWebhook(url) {
+  return tg('setWebhook', { url, allowed_updates: ['message', 'callback_query'] });
+}
+
+export async function deleteWebhook() {
+  return tg('deleteWebhook');
+}
+
+export async function setChatMenuButton(webAppUrl) {
+  return tg('setChatMenuButton', {
+    menu_button: {
+      type: 'web_app',
+      text: 'Open Minex',
+      web_app: { url: webAppUrl }
+    }
+  });
+}
+
+export async function setMyCommands() {
+  return tg('setMyCommands', {
+    commands: [{ command: 'start', description: 'Start Minex' }]
+  });
+}
+
+export async function checkChannelMembership(userId, channelUsername) {
+  try {
+    const member = await tg('getChatMember', {
+      chat_id: channelUsername.startsWith('@') ? channelUsername : `@${channelUsername}`,
+      user_id: userId
+    });
+    return ['member', 'administrator', 'creator'].includes(member.status);
+  } catch {
+    return false;
+  }
+}
+
+export async function answerCallback(callbackId, text = '') {
+  return tg('answerCallbackQuery', { callback_query_id: callbackId, text });
+}
+
+const WELCOME = `💎 <b>Welcome to Minex</b>
+
+Start earning <b>MN</b> tokens — deposit, mine daily, withdraw <b>Gram</b>.
+
+⛏️ <b>Daily Mining</b> — earn Gram from your MN balance
+📥 <b>Auto Deposit</b> — unique memo, instant credit
+💰 <b>Withdraw</b> — auto Gram to your wallet
+👥 <b>Referrals</b> — 50 MN + 5% of referral earnings
+🎁 <b>Promo Codes</b> — claim rewards or share with friends
+
+Tap <b>Open Minex</b> below to start!`;
+
+export async function handleStart(chatId, userId, username, firstName, startParam) {
+  let referrerId = null;
+  if (startParam?.startsWith('ref')) {
+    referrerId = startParam.replace('ref', '');
+  }
+
+  const { getOrCreateUser } = await import('./db.js');
+  getOrCreateUser(userId, { username, first_name: firstName, referrer_id: referrerId });
+
+  const webAppUrl = process.env.WEBAPP_URL;
+  await sendMessage(chatId, WELCOME, {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '⛏️ Open Minex', web_app: { url: webAppUrl } }]
+      ]
+    }
+  });
+}
+
+export async function processUpdate(update) {
+  if (update.message?.text?.startsWith('/start')) {
+    const msg = update.message;
+    const startParam = msg.text.split(' ')[1] || '';
+    await handleStart(
+      msg.chat.id,
+      msg.from.id,
+      msg.from.username,
+      msg.from.first_name,
+      startParam
+    );
+  }
+}
+
+export async function initBot(webAppUrl) {
+  process.env.WEBAPP_URL = webAppUrl;
+  await deleteWebhook();
+  await setMyCommands();
+  await setChatMenuButton(webAppUrl);
+  const webhookUrl = `${webAppUrl.replace(/\/$/, '')}/api/webhook`;
+  await setWebhook(webhookUrl);
+  console.log('Bot webhook set:', webhookUrl);
+}
+
+export async function notifyDeposit(userId, amountTon, amountMn) {
+  await sendMessage(userId,
+    `✅ <b>Deposit Received!</b>\n\n${amountTon} TON → <b>${amountMn} MN</b> credited instantly.`
+  );
+}
+
+export async function notifyWithdraw(userId, amount, success, error) {
+  if (success) {
+    await sendMessage(userId, `✅ <b>Withdrawal Sent!</b>\n\n<b>${amount} Gram</b> sent to your wallet.`);
+  } else {
+    await sendMessage(userId, `❌ Withdrawal failed: ${error}. Balance refunded.`);
+  }
+}
+
+export async function broadcast(text, userIds) {
+  for (const id of userIds) {
+    try {
+      await sendMessage(id, text);
+    } catch {}
+  }
+}

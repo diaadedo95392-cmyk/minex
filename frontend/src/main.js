@@ -1,0 +1,646 @@
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  tg.setHeaderColor('#0a0a12');
+  tg.setBackgroundColor('#0a0a12');
+}
+
+const state = {
+  user: null,
+  isAdmin: false,
+  settings: {},
+  tab: 'mine',
+  walletSub: 'deposit',
+  adminTab: 'stats',
+  referrals: [],
+  refStats: {},
+  refLink: '',
+  tasks: [],
+  channels: [],
+  allSubscribed: true,
+  myPromos: [],
+  adminData: {}
+};
+
+function getTelegramId() {
+  return tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : '7540135158';
+}
+
+function getUserInfo() {
+  const u = tg?.initDataUnsafe?.user;
+  return {
+    telegramId: getTelegramId(),
+    username: u?.username || '',
+    firstName: u?.first_name || 'User',
+    initData: tg?.initData || ''
+  };
+}
+
+async function api(path, opts = {}) {
+  const info = getUserInfo();
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-telegram-id': info.telegramId,
+    'x-telegram-init-data': info.initData
+  };
+  const res = await fetch(`/api${path}`, { ...opts, headers: { ...headers, ...opts.headers } });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function fmt(n, d = 4) {
+  return Number(n || 0).toFixed(d).replace(/\.?0+$/, match => match === '.' ? '' : match.replace(/0+$/, '').replace(/\.$/, ''));
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast('Copied!'));
+}
+
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+function timeLeft(ts) {
+  const diff = ts - Math.floor(Date.now() / 1000);
+  if (diff <= 0) return 'Ready';
+  const h = Math.floor(diff / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  const s = diff % 60;
+  return `${h}h ${m}m ${s}s`;
+}
+
+async function init() {
+  try {
+    const info = getUserInfo();
+    let referrerId = null;
+    const startParam = tg?.initDataUnsafe?.start_param;
+    if (startParam?.startsWith('ref')) {
+      referrerId = startParam.replace('ref', '');
+    }
+    const data = await api('/auth', {
+      method: 'POST',
+      body: JSON.stringify({
+        telegramId: info.telegramId,
+        username: info.username,
+        firstName: info.firstName,
+        referrerId
+      })
+    });
+    state.user = data.user;
+    state.isAdmin = data.isAdmin;
+    state.settings = data.settings;
+    await loadChannels();
+    render();
+  } catch (e) {
+    document.getElementById('app').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+async function loadChannels() {
+  try {
+    const data = await api('/channels');
+    state.channels = data.channels;
+    state.allSubscribed = data.allSubscribed;
+  } catch {}
+}
+
+async function loadReferrals() {
+  const data = await api('/referrals');
+  state.referrals = data.referrals;
+  state.refStats = data.stats;
+  state.refLink = data.link;
+}
+
+async function loadTasks() {
+  const data = await api('/tasks');
+  state.tasks = data.tasks;
+}
+
+async function loadMyPromos() {
+  const data = await api('/promo/my');
+  state.myPromos = data.promos;
+}
+
+async function refreshUser() {
+  const data = await api('/user');
+  state.user = data.user;
+  state.settings = data.settings;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (!state.allSubscribed && state.channels.length > 0) {
+    app.innerHTML = renderSubscribeGate();
+    return;
+  }
+  app.innerHTML = `
+    <div class="bg-grid"></div>
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+    <header class="header">
+      <div class="logo">
+        <span class="logo-icon">⛏️</span>
+        <div>
+          <div class="logo-title">MINEX</div>
+          <div class="logo-sub">Earn MN · Withdraw Gram</div>
+        </div>
+      </div>
+      ${state.isAdmin ? '<button class="admin-btn" onclick="window.showAdmin()">👑</button>' : ''}
+    </header>
+    <main class="main">${renderTab()}</main>
+    <nav class="nav">
+      ${navBtn('mine', '⛏️', 'Mine')}
+      ${navBtn('tasks', '📋', 'Tasks')}
+      ${navBtn('wallet', '💳', 'Wallet')}
+      ${navBtn('referrals', '👥', 'Referrals')}
+      ${navBtn('promo', '🎁', 'Promo')}
+    </nav>
+  `;
+}
+
+function navBtn(id, icon, label) {
+  return `<button class="nav-btn ${state.tab === id ? 'active' : ''}" onclick="window.setTab('${id}')">
+    <span>${icon}</span><small>${label}</small>
+  </button>`;
+}
+
+function renderSubscribeGate() {
+  return `
+    <div class="gate">
+      <div class="gate-icon">📢</div>
+      <h2>Subscribe Required</h2>
+      <p>Join these channels to access Minex</p>
+      <div class="gate-list">
+        ${state.channels.map(ch => `
+          <a href="${ch.url}" target="_blank" class="gate-channel ${ch.subscribed ? 'done' : ''}">
+            ${ch.subscribed ? '✅' : '📢'} ${ch.title}
+          </a>
+        `).join('')}
+      </div>
+      <button class="btn-primary" onclick="window.checkSubs()">Check Subscription</button>
+    </div>
+  `;
+}
+
+function renderTab() {
+  switch (state.tab) {
+    case 'mine': return renderMine();
+    case 'tasks': return renderTasks();
+    case 'wallet': return renderWallet();
+    case 'referrals': return renderReferrals();
+    case 'promo': return renderPromo();
+    default: return renderMine();
+  }
+}
+
+function renderMine() {
+  const u = state.user;
+  const next = u.lastMineAt ? u.lastMineAt + 86400 : 0;
+  const canClaim = !u.lastMineAt || Math.floor(Date.now() / 1000) >= next;
+  return `
+    <div class="balance-card glass">
+      <div class="balance-row">
+        <div class="balance-item">
+          <span class="label">MN Balance</span>
+          <span class="value cyan">${fmt(u.mnBalance, 2)}</span>
+        </div>
+        <div class="balance-item">
+          <span class="label">Gram Balance</span>
+          <span class="value purple">${fmt(u.gramBalance, 4)}</span>
+        </div>
+      </div>
+    </div>
+    <div class="mine-card glass">
+      <div class="mine-ring">
+        <div class="mine-inner">
+          <div class="mine-rate">${fmt(u.dailyReward, 4)}</div>
+          <div class="mine-label">Gram / day</div>
+        </div>
+      </div>
+      <p class="mine-info">Daily reward: <b>${state.settings.dailyMineRate} Gram</b> per 100 MN</p>
+      <button class="btn-claim ${canClaim ? '' : 'disabled'}" onclick="window.claimMine()" ${canClaim ? '' : 'disabled'}>
+        ${canClaim ? '⛏️ Claim Daily Reward' : `⏳ ${timeLeft(next)}`}
+      </button>
+    </div>
+    <div class="info-cards">
+      <div class="info-card glass">
+        <span>📥 Deposit</span>
+        <small>Auto credit with memo</small>
+      </div>
+      <div class="info-card glass">
+        <span>👥 Referral</span>
+        <small>${state.settings.referralBonus} MN + ${state.settings.referralPercent}%</small>
+      </div>
+    </div>
+  `;
+}
+
+function renderTasks() {
+  if (!state.tasks.length) return '<div class="empty">No tasks yet</div>';
+  return state.tasks.map(t => `
+    <div class="task-card glass">
+      <div class="task-head">
+        <h3>${t.title}</h3>
+        <span class="reward">+${t.reward_mn} MN ${t.reward_gram ? `+ ${t.reward_gram} G` : ''}</span>
+      </div>
+      <p>${t.description || ''}</p>
+      ${t.url ? `<a href="${t.url}" target="_blank" class="task-link">Open →</a>` : ''}
+      <button class="btn-sm" onclick="window.completeTask(${t.id})">Complete</button>
+    </div>
+  `).join('');
+}
+
+function renderWallet() {
+  const u = state.user;
+  const subs = ['deposit', 'withdraw', 'connect'];
+  return `
+    <div class="wallet-tabs">
+      ${subs.map(s => `<button class="wtab ${state.walletSub === s ? 'active' : ''}" onclick="window.setWalletSub('${s}')">${s}</button>`).join('')}
+    </div>
+    ${state.walletSub === 'deposit' ? renderDeposit(u) : ''}
+    ${state.walletSub === 'withdraw' ? renderWithdraw(u) : ''}
+    ${state.walletSub === 'connect' ? renderConnect(u) : ''}
+  `;
+}
+
+function renderDeposit(u) {
+  const addr = state.settings.depositAddress || '';
+  return `
+    <div class="wallet-card glass">
+      <h3>📥 Deposit TON</h3>
+      <p class="hint">Send TON with your unique memo. Auto-credited in seconds.</p>
+      <div class="field">
+        <label>Address</label>
+        <div class="copy-field" onclick="copyText('${addr}')">
+          <code>${addr}</code><span>📋</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Your Memo (required)</label>
+        <div class="copy-field highlight" onclick="copyText('${u.depositMemo}')">
+          <code>${u.depositMemo}</code><span>📋</span>
+        </div>
+      </div>
+      <p class="rate">Rate: 1 TON = ${state.settings.depositRateMn} MN</p>
+    </div>
+  `;
+}
+
+function renderWithdraw(u) {
+  return `
+    <div class="wallet-card glass">
+      <h3>💰 Withdraw Gram</h3>
+      <p class="hint">Auto-sent to your connected wallet. Memo: @Minexnbot</p>
+      <div class="balance-sm">Available: <b>${fmt(u.gramBalance, 4)} Gram</b></div>
+      <input type="number" id="withdrawAmt" class="input" placeholder="Amount in Gram" step="0.001" min="${state.settings.minWithdrawGram}" />
+      <button class="btn-primary" onclick="window.doWithdraw()">Withdraw</button>
+      <p class="rate">Min: ${state.settings.minWithdrawGram} Gram</p>
+    </div>
+  `;
+}
+
+function renderConnect(u) {
+  return `
+    <div class="wallet-card glass">
+      <h3>🔗 Connect Wallet</h3>
+      <p class="hint">TON Keeper or any TON wallet address</p>
+      ${u.walletAddress ? `<div class="connected">✅ ${u.walletAddress}</div>` : ''}
+      <input type="text" id="walletAddr" class="input" placeholder="UQ... wallet address" value="${u.walletAddress || ''}" />
+      <button class="btn-primary" onclick="window.connectWallet()">Save Wallet</button>
+    </div>
+  `;
+}
+
+function renderReferrals() {
+  return `
+    <div class="wallet-card glass">
+      <h3>👥 Referral Program</h3>
+      <div class="ref-stats">
+        <div><span>${state.refStats.count || 0}</span><small>Referrals</small></div>
+        <div><span>${fmt(state.refStats.earnedMn || 0, 0)}</span><small>MN earned</small></div>
+        <div><span>${fmt(state.refStats.earnedGram || 0, 4)}</span><small>Gram earned</small></div>
+      </div>
+      <p class="hint">Earn <b>${state.settings.referralBonus} MN</b> per signup + <b>${state.settings.referralPercent}%</b> of their daily mining</p>
+      <div class="copy-field" onclick="copyText('${state.refLink}')">
+        <code>${state.refLink || 'Loading...'}</code><span>📋</span>
+      </div>
+      <button class="btn-sm" onclick="window.shareRef()">Share Link</button>
+    </div>
+    ${state.referrals.length ? state.referrals.map(r => `
+      <div class="ref-item glass">${r.firstName || r.username || r.telegramId} — ${fmt(r.mnBalance, 0)} MN</div>
+    `).join('') : '<div class="empty">No referrals yet — share your link!</div>'}
+  `;
+}
+
+function renderPromo() {
+  return `
+    <div class="wallet-card glass">
+      <h3>🎁 Use Promo Code</h3>
+      <input type="text" id="promoCode" class="input" placeholder="Enter code" />
+      <button class="btn-primary" onclick="window.usePromo()">Claim</button>
+    </div>
+    <div class="wallet-card glass">
+      <h3>🎫 Create Your Promo</h3>
+      <p class="hint">Distribute MN from your balance to friends</p>
+      <input type="text" id="newPromoCode" class="input" placeholder="Code name" />
+      <input type="number" id="newPromoAmt" class="input" placeholder="MN per person" />
+      <input type="number" id="newPromoUses" class="input" placeholder="Number of people" />
+      <button class="btn-primary" onclick="window.createPromo()">Create Promo</button>
+    </div>
+    ${state.myPromos.length ? `
+      <h4 class="section-title">Your Promos</h4>
+      ${state.myPromos.map(p => `
+        <div class="promo-item glass">
+          <b>${p.code}</b> — ${p.reward_mn} MN × ${p.used_count}/${p.max_uses}
+        </div>
+      `).join('')}
+    ` : ''}
+  `;
+}
+
+// Actions
+window.setTab = async (tab) => {
+  state.tab = tab;
+  if (tab === 'referrals') await loadReferrals();
+  if (tab === 'tasks') await loadTasks();
+  if (tab === 'promo') await loadMyPromos();
+  render();
+};
+
+window.setWalletSub = (sub) => {
+  state.walletSub = sub;
+  render();
+};
+
+window.claimMine = async () => {
+  try {
+    const data = await api('/mine', { method: 'POST', body: '{}' });
+    state.user = data.user;
+    toast(`+${fmt(data.reward, 4)} Gram claimed!`);
+    render();
+  } catch (e) { toast(e.message); }
+};
+
+window.doWithdraw = async () => {
+  const amt = document.getElementById('withdrawAmt').value;
+  try {
+    const data = await api('/withdraw', { method: 'POST', body: JSON.stringify({ amount: Number(amt) }) });
+    state.user = data.user;
+    toast('Withdrawal sent!');
+    render();
+  } catch (e) { toast(e.message); }
+};
+
+window.connectWallet = async () => {
+  const addr = document.getElementById('walletAddr').value.trim();
+  try {
+    const data = await api('/wallet/connect', { method: 'POST', body: JSON.stringify({ address: addr }) });
+    state.user = data.user;
+    toast('Wallet connected!');
+    render();
+  } catch (e) { toast(e.message); }
+};
+
+window.usePromo = async () => {
+  const code = document.getElementById('promoCode').value.trim();
+  try {
+    const data = await api('/promo/use', { method: 'POST', body: JSON.stringify({ code }) });
+    state.user = data.user;
+    toast(`Claimed! +${data.rewardMn} MN`);
+    render();
+  } catch (e) { toast(e.message); }
+};
+
+window.createPromo = async () => {
+  const code = document.getElementById('newPromoCode').value.trim();
+  const rewardMn = document.getElementById('newPromoAmt').value;
+  const maxUses = document.getElementById('newPromoUses').value;
+  try {
+    const data = await api('/promo/create', {
+      method: 'POST',
+      body: JSON.stringify({ code, rewardMn: Number(rewardMn), maxUses: Number(maxUses) })
+    });
+    state.user = data.user;
+    state.myPromos = data.promos;
+    toast('Promo created!');
+    render();
+  } catch (e) { toast(e.message); }
+};
+
+window.completeTask = async (id) => {
+  try {
+    const data = await api('/tasks/complete', { method: 'POST', body: JSON.stringify({ taskId: id }) });
+    state.user = data.user;
+    toast('Task completed!');
+    await loadTasks();
+    render();
+  } catch (e) { toast(e.message); }
+};
+
+window.checkSubs = async () => {
+  await loadChannels();
+  render();
+};
+
+window.shareRef = () => {
+  const link = state.refLink;
+  if (tg?.openTelegramLink) {
+    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=Join Minex and earn MN!`);
+  } else {
+    copyText(link);
+  }
+};
+
+window.showAdmin = async () => {
+  state.adminTab = 'stats';
+  await window.setAdminTab('stats');
+};
+
+window.closeAdmin = () => render();
+
+function renderAdmin() {
+  return `
+    <div class="admin-panel">
+      <div class="admin-head">
+        <button onclick="window.closeAdmin()">← Back</button>
+        <h2>👑 Admin</h2>
+      </div>
+      <div class="admin-tabs">
+        ${['stats','channels','promos','tasks','settings'].map(t =>
+          `<button class="${state.adminTab === t ? 'active' : ''}" onclick="window.setAdminTab('${t}')">${t}</button>`
+        ).join('')}
+      </div>
+      <div class="admin-body">${renderAdminTab()}</div>
+    </div>
+  `;
+}
+
+window.setAdminTab = async (tab) => {
+  state.adminTab = tab;
+  if (tab === 'stats') {
+    const data = await api('/admin/stats');
+    state.adminData.stats = data;
+  }
+  if (tab === 'channels') {
+    const data = await api('/admin/channels');
+    state.adminData.channels = data.channels;
+  }
+  if (tab === 'promos') {
+    const data = await api('/admin/promos');
+    state.adminData.promos = data.promos;
+  }
+  if (tab === 'tasks') {
+    const data = await api('/admin/tasks');
+    state.adminData.tasks = data.tasks;
+  }
+  document.getElementById('app').innerHTML = renderAdmin();
+};
+
+function renderAdminTab() {
+  const d = state.adminData;
+  switch (state.adminTab) {
+    case 'stats':
+      if (!d.stats) return '<div class="empty">Loading...</div>';
+      const s = d.stats.stats;
+      return `
+        <div class="glass admin-stat">
+          <p>Users: <b>${s.users}</b></p>
+          <p>Total MN: <b>${fmt(s.totalMn, 0)}</b></p>
+          <p>Total Gram: <b>${fmt(s.totalGram, 4)}</b></p>
+          <p>Deposits TON: <b>${fmt(s.deposits, 4)}</b></p>
+          <p>Hot Wallet: <b>${fmt(d.stats.hotBalance, 4)} TON</b></p>
+        </div>
+        <textarea id="broadcastText" class="input" placeholder="Broadcast message"></textarea>
+        <button class="btn-primary" onclick="window.doBroadcast()">Send Broadcast</button>
+      `;
+    case 'channels':
+      return `
+        <input id="chTitle" class="input" placeholder="Channel title" />
+        <input id="chUsername" class="input" placeholder="@username" />
+        <input id="chUrl" class="input" placeholder="https://t.me/..." />
+        <button class="btn-primary" onclick="window.addChannel()">Add Channel</button>
+        ${(d.channels || []).map(c => `
+          <div class="glass">${c.title} — ${c.username}
+            <button onclick="window.delChannel(${c.id})">🗑</button>
+          </div>
+        `).join('')}
+      `;
+    case 'promos':
+      return `
+        <input id="apCode" class="input" placeholder="Code" />
+        <input id="apMn" class="input" placeholder="MN reward" type="number" />
+        <input id="apGram" class="input" placeholder="Gram reward" type="number" />
+        <input id="apUses" class="input" placeholder="Max uses" type="number" />
+        <button class="btn-primary" onclick="window.addAdminPromo()">Create</button>
+        ${(d.promos || []).map(p => `
+          <div class="glass">${p.code} — ${p.reward_mn}MN ${p.reward_gram}G (${p.used_count}/${p.max_uses})
+            <button onclick="window.delPromo(${p.id})">🗑</button>
+          </div>
+        `).join('')}
+      `;
+    case 'tasks':
+      return `
+        <input id="tTitle" class="input" placeholder="Title" />
+        <input id="tDesc" class="input" placeholder="Description" />
+        <input id="tMn" class="input" placeholder="MN reward" type="number" />
+        <input id="tUrl" class="input" placeholder="URL" />
+        <button class="btn-primary" onclick="window.addAdminTask()">Add Task</button>
+        ${(d.tasks || []).map(t => `
+          <div class="glass">${t.title} — ${t.reward_mn} MN
+            <button onclick="window.delTask(${t.id})">🗑</button>
+          </div>
+        `).join('')}
+      `;
+    case 'settings':
+      return `
+        <input id="sDepositRate" class="input" placeholder="MN per TON" value="${state.settings.depositRateMn}" />
+        <input id="sMineRate" class="input" placeholder="Gram per 100 MN/day" value="${state.settings.dailyMineRate}" />
+        <input id="sRefBonus" class="input" placeholder="Referral bonus MN" value="${state.settings.referralBonus}" />
+        <input id="sRefPct" class="input" placeholder="Referral %" value="${state.settings.referralPercent}" />
+        <button class="btn-primary" onclick="window.saveSettings()">Save Settings</button>
+      `;
+    default: return '';
+  }
+}
+
+window.doBroadcast = async () => {
+  const text = document.getElementById('broadcastText').value;
+  await api('/admin/broadcast', { method: 'POST', body: JSON.stringify({ text }) });
+  toast('Broadcast sent!');
+};
+
+window.addChannel = async () => {
+  await api('/admin/channels', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: document.getElementById('chTitle').value,
+      username: document.getElementById('chUsername').value,
+      url: document.getElementById('chUrl').value
+    })
+  });
+  await window.setAdminTab('channels');
+};
+
+window.delChannel = async (id) => {
+  await api(`/admin/channels/${id}`, { method: 'DELETE' });
+  await window.setAdminTab('channels');
+};
+
+window.addAdminPromo = async () => {
+  await api('/admin/promos', {
+    method: 'POST',
+    body: JSON.stringify({
+      code: document.getElementById('apCode').value,
+      rewardMn: document.getElementById('apMn').value,
+      rewardGram: document.getElementById('apGram').value,
+      maxUses: document.getElementById('apUses').value
+    })
+  });
+  await window.setAdminTab('promos');
+};
+
+window.delPromo = async (id) => {
+  await api(`/admin/promos/${id}`, { method: 'DELETE' });
+  await window.setAdminTab('promos');
+};
+
+window.addAdminTask = async () => {
+  await api('/admin/tasks', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: document.getElementById('tTitle').value,
+      description: document.getElementById('tDesc').value,
+      rewardMn: document.getElementById('tMn').value,
+      url: document.getElementById('tUrl').value,
+      type: 'link'
+    })
+  });
+  await window.setAdminTab('tasks');
+};
+
+window.delTask = async (id) => {
+  await api(`/admin/tasks/${id}`, { method: 'DELETE' });
+  await window.setAdminTab('tasks');
+};
+
+window.saveSettings = async () => {
+  await api('/admin/settings', {
+    method: 'POST',
+    body: JSON.stringify({
+      depositRateMn: document.getElementById('sDepositRate').value,
+      dailyMineRate: document.getElementById('sMineRate').value,
+      referralBonus: document.getElementById('sRefBonus').value,
+      referralPercent: document.getElementById('sRefPct').value
+    })
+  });
+  await refreshUser();
+  toast('Settings saved!');
+};
+
+init();
