@@ -6,6 +6,8 @@ import { fileURLToPath } from 'url';
 import {
   getOrCreateUser,
   getUser,
+  MIN_USER_PROMO_MN,
+  MIN_USER_PROMO_USES,
   getReferrals,
   getReferralStats,
   claimDailyMine,
@@ -146,6 +148,8 @@ function getPublicSettings() {
     dailyMinePerMn: 1000,
     referralBonus: Number(process.env.REFERRAL_BONUS_MN || 50),
     referralPercent: Number(process.env.REFERRAL_PERCENT || 5),
+    minPromoMn: MIN_USER_PROMO_MN,
+    minPromoUses: MIN_USER_PROMO_USES,
     botUsername: 'Minexnbot'
   };
 }

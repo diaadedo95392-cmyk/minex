@@ -57,7 +57,9 @@ const dict = {
     verifiedMn: 'Verified! +{amount} MN', taskChannel: 'Channel', taskGroup: 'Group', taskBot: 'Bot',
     taskYoutube: 'YouTube', taskTwitter: 'Twitter', taskLink: 'Link',
     shareRefText: 'Join Minex and earn MN!', requestFailed: 'Request failed',
-    settingsSaved: 'Settings saved ✓'
+    settingsSaved: 'Settings saved ✓',
+    promoMinHint: 'Min {mn} MN per person · Min {uses} people',
+    promoMinMnError: 'Minimum {mn} MN per person', promoMinUsesError: 'Minimum {uses} people'
   },
   ar: {
     logoSub: 'اكسب MN · اسحب Gram',
@@ -110,7 +112,9 @@ const dict = {
     verifiedMn: 'تم التحقق! +{amount} MN', taskChannel: 'قناة', taskGroup: 'مجموعة', taskBot: 'بوت',
     taskYoutube: 'يوتيوب', taskTwitter: 'تويتر', taskLink: 'رابط',
     shareRefText: 'انضم لـ Minex واكسب MN!', requestFailed: 'فشل الطلب',
-    settingsSaved: 'تم حفظ الإعدادات ✓'
+    settingsSaved: 'تم حفظ الإعدادات ✓',
+    promoMinHint: 'أقل {mn} MN لكل شخص · أقل {uses} أشخاص',
+    promoMinMnError: 'الحد الأدنى {mn} MN لكل شخص', promoMinUsesError: 'الحد الأدنى {uses} أشخاص'
   },
   fa: {
     logoSub: 'MN بساز · Gram برداشت',
@@ -163,7 +167,9 @@ const dict = {
     verifiedMn: 'تأیید شد! +{amount} MN', taskChannel: 'کانال', taskGroup: 'گروه', taskBot: 'ربات',
     taskYoutube: 'یوتیوب', taskTwitter: 'توییتر', taskLink: 'لینک',
     shareRefText: 'به Minex بپیوند و MN بگیر!', requestFailed: 'درخواست ناموفق',
-    settingsSaved: 'تنظیمات ذخیره شد ✓'
+    settingsSaved: 'تنظیمات ذخیره شد ✓',
+    promoMinHint: 'حداقل {mn} MN برای هر نفر · حداقل {uses} نفر',
+    promoMinMnError: 'حداقل {mn} MN برای هر نفر', promoMinUsesError: 'حداقل {uses} نفر'
   },
   ru: {
     logoSub: 'Заработай MN · Вывод Gram',
@@ -216,7 +222,9 @@ const dict = {
     verifiedMn: 'Проверено! +{amount} MN', taskChannel: 'Канал', taskGroup: 'Группа', taskBot: 'Бот',
     taskYoutube: 'YouTube', taskTwitter: 'Twitter', taskLink: 'Ссылка',
     shareRefText: 'Присоединись к Minex и заработай MN!', requestFailed: 'Запрос не выполнен',
-    settingsSaved: 'Настройки сохранены ✓'
+    settingsSaved: 'Настройки сохранены ✓',
+    promoMinHint: 'Мин. {mn} MN на человека · мин. {uses} человек',
+    promoMinMnError: 'Минимум {mn} MN на человека', promoMinUsesError: 'Минимум {uses} человек'
   }
 };
 

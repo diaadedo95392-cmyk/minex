@@ -539,6 +539,8 @@ window.setLanguage = async (code) => {
 
 function renderPromo() {
   const bal = state.user?.mnBalance || 0;
+  const minMn = state.settings.minPromoMn || 50;
+  const minUses = state.settings.minPromoUses || 5;
   return `
     <div class="wallet-card glass shine">
       <h3>🎁 ${tr('usePromo')}</h3>
@@ -548,9 +550,10 @@ function renderPromo() {
     <div class="wallet-card glass shine">
       <h3>🎫 ${tr('createPromo')}</h3>
       <p class="hint">${tr('yourBalance')} <b class="cyan">${fmt(bal, 2)} MN</b></p>
+      <p class="hint promo-min-hint">${tr('promoMinHint', { mn: minMn, uses: minUses })}</p>
       <input type="text" id="newPromoCode" class="input" placeholder="${tr('codeName')}" />
-      <input type="number" id="newPromoAmt" class="input" placeholder="${tr('mnPerPerson')}" min="1" step="1" oninput="window.updatePromoCost()" />
-      <input type="number" id="newPromoUses" class="input" placeholder="${tr('peopleCount')}" min="1" step="1" oninput="window.updatePromoCost()" />
+      <input type="number" id="newPromoAmt" class="input" placeholder="${tr('mnPerPerson')}" min="${minMn}" step="1" oninput="window.updatePromoCost()" />
+      <input type="number" id="newPromoUses" class="input" placeholder="${tr('peopleCount')}" min="${minUses}" step="1" oninput="window.updatePromoCost()" />
       <p class="promo-cost" id="promoCostPreview">${tr('totalCost')} —</p>
       <button class="btn-primary" onclick="window.createPromo()">${tr('createPromoBtn')}</button>
     </div>
@@ -662,8 +665,18 @@ window.createPromo = async () => {
   const code = document.getElementById('newPromoCode').value.trim();
   const rewardMn = Number(document.getElementById('newPromoAmt').value);
   const maxUses = Number(document.getElementById('newPromoUses').value);
+  const minMn = state.settings.minPromoMn || 50;
+  const minUses = state.settings.minPromoUses || 5;
   if (!code || !rewardMn || !maxUses) {
     toast(tr('fillPromoFields'));
+    return;
+  }
+  if (rewardMn < minMn) {
+    toast(tr('promoMinMnError', { mn: minMn }));
+    return;
+  }
+  if (maxUses < minUses) {
+    toast(tr('promoMinUsesError', { uses: minUses }));
     return;
   }
   const total = rewardMn * maxUses;
@@ -686,10 +699,13 @@ window.createPromo = async () => {
 window.updatePromoCost = () => {
   const amt = Number(document.getElementById('newPromoAmt')?.value) || 0;
   const uses = Number(document.getElementById('newPromoUses')?.value) || 0;
+  const minMn = state.settings.minPromoMn || 50;
+  const minUses = state.settings.minPromoUses || 5;
   const el = document.getElementById('promoCostPreview');
   if (!el) return;
   const total = amt * uses;
-  const ok = total > 0 && total <= (state.user?.mnBalance || 0);
+  const meetsMin = amt >= minMn && uses >= minUses;
+  const ok = total > 0 && meetsMin && total <= (state.user?.mnBalance || 0);
   el.textContent = total > 0 ? `${tr('totalCost')} ${total} MN` : `${tr('totalCost')} —`;
   el.style.color = ok || total === 0 ? '' : '#ff6b8a';
 };

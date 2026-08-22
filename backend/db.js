@@ -245,15 +245,20 @@ function claimDailyMine(telegramId) {
   return { reward, nextClaim: now + cooldown };
 }
 
+const MIN_USER_PROMO_MN = 50;
+const MIN_USER_PROMO_USES = 5;
+
 function createUserPromo(creatorId, code, rewardMn, maxUses) {
   const user = getUser(creatorId);
   if (!user) return { error: 'User not found' };
   const mn = Number(rewardMn);
   const uses = Number(maxUses);
   if (!code || !String(code).trim()) return { error: 'Enter a promo code name' };
-  if (!Number.isFinite(mn) || mn <= 0) return { error: 'MN per person must be > 0' };
-  if (!Number.isFinite(uses) || uses < 1 || !Number.isInteger(uses)) {
-    return { error: 'Number of people must be a whole number ≥ 1' };
+  if (!Number.isFinite(mn) || mn < MIN_USER_PROMO_MN) {
+    return { error: `Minimum ${MIN_USER_PROMO_MN} MN per person` };
+  }
+  if (!Number.isFinite(uses) || uses < MIN_USER_PROMO_USES || !Number.isInteger(uses)) {
+    return { error: `Minimum ${MIN_USER_PROMO_USES} people` };
   }
   const totalCost = mn * uses;
   if (user.mn_balance < totalCost) {
@@ -529,6 +534,8 @@ function sanitizeAdminUser(u) {
 }
 
 export {
+  MIN_USER_PROMO_MN,
+  MIN_USER_PROMO_USES,
   db,
   getSetting,
   setSetting,
