@@ -65,110 +65,112 @@ export async function answerCallback(callbackId, text = '') {
   return tg('answerCallbackQuery', { callback_query_id: callbackId, text });
 }
 
-/** Premium custom emoji (fallback unicode if custom emoji unavailable) */
-const PE = {
-  gem: '<tg-emoji emoji-id="5447414876018317422">💎</tg-emoji>',
-  star: '<tg-emoji emoji-id="5368324170671202286">⭐</tg-emoji>',
-  fire: '<tg-emoji emoji-id="5440664436851826068">🔥</tg-emoji>',
-  rocket: '<tg-emoji emoji-id="5406530626196498192">🚀</tg-emoji>',
-  gift: '<tg-emoji emoji-id="5415931237114248467">🎁</tg-emoji>',
-  bolt: '<tg-emoji emoji-id="5431166371825838386">⚡</tg-emoji>',
-  money: '<tg-emoji emoji-id="5410726568405245913">💰</tg-emoji>',
-  check: '<tg-emoji emoji-id="5362314581883471212">✅</tg-emoji>'
+/** Decorative unicode emojis (reliable across all Telegram clients) */
+const E = {
+  gem: '💎',
+  star: '⭐',
+  fire: '🔥',
+  rocket: '🚀',
+  gift: '🎁',
+  bolt: '⚡',
+  money: '💰',
+  check: '✅',
+  mine: '⛏️',
+  people: '👥'
 };
 
 const WELCOME = {
-  en: `${PE.gem} <b>Welcome to MINEX</b> ${PE.star}
+  en: `${E.gem} <b>Welcome to MINEX</b> ${E.star}
 
-${PE.fire} <b>Earn MN · Withdraw Gram</b>
+${E.fire} <b>Earn MN · Withdraw Gram</b>
 
 ━━━━━━━━━━━━━━━━━━━━
-${PE.gem} <b>Daily Mining</b>
+${E.mine} <b>Daily Mining</b>
    Earn Gram from your MN balance
 
-${PE.bolt} <b>Auto Deposit</b>
+${E.bolt} <b>Auto Deposit</b>
    Unique memo · instant credit
 
-${PE.money} <b>Withdraw</b>
+${E.money} <b>Withdraw</b>
    Gram sent to your wallet
 
-👥 <b>Referrals</b>
+${E.people} <b>Referrals</b>
    50 MN + 5% of daily mining
 
-${PE.gift} <b>Promo Codes</b>
+${E.gift} <b>Promo Codes</b>
    Share rewards with friends
 ━━━━━━━━━━━━━━━━━━━━
 
-${PE.rocket} Tap <b>Open Minex</b> below to start!`,
+${E.rocket} Tap <b>Open Minex</b> below to start!`,
 
-  ar: `${PE.gem} <b>مرحباً في MINEX</b> ${PE.star}
+  ar: `${E.gem} <b>مرحباً في MINEX</b> ${E.star}
 
-${PE.fire} <b>اكسب MN · اسحب Gram</b>
+${E.fire} <b>اكسب MN · اسحب Gram</b>
 
 ━━━━━━━━━━━━━━━━━━━━
-⛏️ <b>التعدين اليومي</b>
+${E.mine} <b>التعدين اليومي</b>
    اكسب Gram من رصيد MN
 
-${PE.bolt} <b>إيداع تلقائي</b>
+${E.bolt} <b>إيداع تلقائي</b>
    ميمو خاص · إضافة فورية
 
-${PE.money} <b>السحب</b>
+${E.money} <b>السحب</b>
    Gram لمحفظتك مباشرة
 
-👥 <b>الإحالات</b>
+${E.people} <b>الإحالات</b>
    50 MN + 5% من تعدينهم
 
-${PE.gift} <b>برومو كود</b>
+${E.gift} <b>برومو كود</b>
    شارك المكافآت مع أصدقائك
 ━━━━━━━━━━━━━━━━━━━━
 
-${PE.rocket} اضغط <b>Open Minex</b> للبدء!`,
+${E.rocket} اضغط <b>Open Minex</b> للبدء!`,
 
-  fa: `${PE.gem} <b>خوش آمدید به MINEX</b> ${PE.star}
+  fa: `${E.gem} <b>خوش آمدید به MINEX</b> ${E.star}
 
-${PE.fire} <b>MN بساز · Gram برداشت</b>
+${E.fire} <b>MN بساز · Gram برداشت</b>
 
 ━━━━━━━━━━━━━━━━━━━━
-⛏️ <b>استخراج روزانه</b>
+${E.mine} <b>استخراج روزانه</b>
    Gram از موجودی MN
 
-${PE.bolt} <b>واریز خودکار</b>
+${E.bolt} <b>واریز خودکار</b>
    memo شخصی · اعتبار فوری
 
-${PE.money} <b>برداشت</b>
+${E.money} <b>برداشت</b>
    Gram به کیف پول شما
 
-👥 <b>معرفی</b>
+${E.people} <b>معرفی</b>
    50 MN + 5% استخراج روزانه
 
-${PE.gift} <b>کد پرومو</b>
+${E.gift} <b>کد پرومو</b>
    پاداش را به اشتراک بگذار
 ━━━━━━━━━━━━━━━━━━━━
 
-${PE.rocket} <b>Open Minex</b> را بزن!`,
+${E.rocket} <b>Open Minex</b> را بزن!`,
 
-  ru: `${PE.gem} <b>Добро пожаловать в MINEX</b> ${PE.star}
+  ru: `${E.gem} <b>Добро пожаловать в MINEX</b> ${E.star}
 
-${PE.fire} <b>Заработай MN · Вывод Gram</b>
+${E.fire} <b>Заработай MN · Вывод Gram</b>
 
 ━━━━━━━━━━━━━━━━━━━━
-⛏️ <b>Дневный майнинг</b>
+${E.mine} <b>Дневный майнинг</b>
    Gram из баланса MN
 
-${PE.bolt} <b>Авто-депозит</b>
+${E.bolt} <b>Авто-депозит</b>
    Уникальный memo · мгновенно
 
-${PE.money} <b>Вывод</b>
+${E.money} <b>Вывод</b>
    Gram на ваш кошелёк
 
-👥 <b>Рефералы</b>
+${E.people} <b>Рефералы</b>
    50 MN + 5% дневного майнинга
 
-${PE.gift} <b>Промо-коды</b>
+${E.gift} <b>Промо-коды</b>
    Делись наградами с друзьями
 ━━━━━━━━━━━━━━━━━━━━
 
-${PE.rocket} Нажми <b>Open Minex</b> ниже!`
+${E.rocket} Нажми <b>Open Minex</b> ниже!`
 };
 
 function getWelcomeMessage(lang = 'en') {
@@ -186,13 +188,20 @@ export async function handleStart(chatId, userId, username, firstName, startPara
   const lang = user?.language || 'en';
 
   const webAppUrl = process.env.WEBAPP_URL;
-  await sendMessage(chatId, getWelcomeMessage(lang), {
+  const markup = {
     reply_markup: {
       inline_keyboard: [
         [{ text: '⛏️ Open Minex', web_app: { url: webAppUrl } }]
       ]
     }
-  });
+  };
+
+  try {
+    await sendMessage(chatId, getWelcomeMessage(lang), markup);
+  } catch (e) {
+    console.error('Welcome message failed, sending fallback:', e.message);
+    await sendMessage(chatId, `${E.gem} <b>Welcome to MINEX</b>\n\nTap Open Minex to start earning MN!`, markup);
+  }
 }
 
 export async function processUpdate(update) {
@@ -221,13 +230,13 @@ export async function initBot(webAppUrl) {
 
 export async function notifyDeposit(userId, amountTon, amountMn) {
   await sendMessage(userId,
-    `${PE.check} <b>Deposit Received!</b>\n\n${amountTon} TON → <b>${amountMn} MN</b> credited instantly.`
+    `${E.check} <b>Deposit Received!</b>\n\n${amountTon} TON → <b>${amountMn} MN</b> credited instantly.`
   );
 }
 
 export async function notifyWithdraw(userId, amount, success, error) {
   if (success) {
-    await sendMessage(userId, `${PE.check} <b>Withdrawal Sent!</b>\n\n<b>${amount} Gram</b> sent to your wallet.`);
+    await sendMessage(userId, `${E.check} <b>Withdrawal Sent!</b>\n\n<b>${amount} Gram</b> sent to your wallet.`);
   } else {
     await sendMessage(userId, `❌ Withdrawal failed: ${error}. Balance refunded.`);
   }
