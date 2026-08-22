@@ -22,6 +22,8 @@ db.exec(`
     deposit_memo TEXT UNIQUE,
     referrer_id TEXT,
     last_mine_at INTEGER DEFAULT 0,
+    language TEXT DEFAULT 'en',
+    banned INTEGER DEFAULT 0,
     created_at INTEGER DEFAULT (strftime('%s','now'))
   );
 
@@ -114,8 +116,16 @@ function setSetting(key, value) {
   db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, String(value));
 }
 
+function migrateUserColumns() {
+  const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (!cols.includes('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT DEFAULT 'en'");
+  if (!cols.includes('banned')) db.exec('ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0');
+}
+migrateUserColumns();
+
 function getOrCreateUser(telegramId, data = {}) {
   let user = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(String(telegramId));
+  if (user?.banned) return { ...user, _banned: true };
   if (!user) {
     const memo = genMemo();
     db.prepare(
@@ -452,6 +462,72 @@ function setWallet(userId, address) {
     .run(address || null, String(userId));
 }
 
+function setLanguage(userId, lang) {
+  const allowed = ['en', 'ar', 'fa', 'ru'];
+  if (!allowed.includes(lang)) return { error: 'Invalid language' };
+  db.prepare('UPDATE users SET language = ? WHERE telegram_id = ?').run(lang, String(userId));
+  return { success: true };
+}
+
+function isUserBanned(telegramId) {
+  const u = getUser(telegramId);
+  return u?.banned === 1;
+}
+
+function banUser(telegramId) {
+  db.prepare('UPDATE users SET banned = 1 WHERE telegram_id = ?').run(String(telegramId));
+}
+
+function unbanUser(telegramId) {
+  db.prepare('UPDATE users SET banned = 0 WHERE telegram_id = ?').run(String(telegramId));
+}
+
+function adjustBalance(telegramId, mnDelta, gramDelta) {
+  const user = getUser(telegramId);
+  if (!user) return { error: 'User not found' };
+  const mn = Number(mnDelta) || 0;
+  const gram = Number(gramDelta) || 0;
+  const newMn = user.mn_balance + mn;
+  const newGram = user.gram_balance + gram;
+  if (newMn < 0 || newGram < 0) return { error: 'Balance cannot go negative' };
+  db.prepare('UPDATE users SET mn_balance = ?, gram_balance = ? WHERE telegram_id = ?')
+    .run(newMn, newGram, String(telegramId));
+  return { success: true, mnBalance: newMn, gramBalance: newGram };
+}
+
+function searchUsers(query, limit = 50) {
+  const q = String(query || '').trim();
+  if (!q) {
+    return db.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT ?').all(limit);
+  }
+  return db.prepare(
+    `SELECT * FROM users WHERE telegram_id LIKE ? OR username LIKE ? OR first_name LIKE ?
+     ORDER BY created_at DESC LIMIT ?`
+  ).all(`%${q}%`, `%${q}%`, `%${q}%`, limit);
+}
+
+function getAllUsers(limit = 100) {
+  return db.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT ?').all(limit);
+}
+
+function getAllWithdrawals(limit = 100) {
+  return db.prepare('SELECT * FROM withdrawals ORDER BY created_at DESC LIMIT ?').all(limit);
+}
+
+function sanitizeAdminUser(u) {
+  return {
+    telegramId: u.telegram_id,
+    username: u.username,
+    firstName: u.first_name,
+    mnBalance: u.mn_balance,
+    gramBalance: u.gram_balance,
+    walletAddress: u.wallet_address,
+    banned: u.banned === 1,
+    language: u.language || 'en',
+    createdAt: u.created_at
+  };
+}
+
 export {
   db,
   getSetting,
@@ -487,5 +563,14 @@ export {
   completeTask,
   getDeposits,
   setWallet,
+  setLanguage,
+  isUserBanned,
+  banUser,
+  unbanUser,
+  adjustBalance,
+  searchUsers,
+  getAllUsers,
+  getAllWithdrawals,
+  sanitizeAdminUser,
   logReferralEarning
 };

@@ -629,6 +629,87 @@ select.input { appearance: none; }
 
 .connect-card { text-align: left; }
 
+.banned-screen {
+  margin: 40px 20px;
+  padding: 32px;
+  text-align: center;
+  color: #ff6b8a;
+  font-size: 16px;
+}
+
+.lang-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.lang-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(0,0,0,0.25);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.lang-btn.active {
+  border-color: var(--cyan);
+  background: rgba(34,240,255,0.12);
+  box-shadow: 0 0 16px rgba(34,240,255,0.2);
+}
+
+.user-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-bottom: 6px;
+  gap: 8px;
+}
+
+.user-row small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+.banned-row { border-color: rgba(255,107,138,0.4); opacity: 0.85; }
+
+.balance-edit {
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+  align-items: center;
+}
+
+.input-sm {
+  flex: 1;
+  padding: 8px;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.ban-btn { border-color: rgba(255,107,138,0.5) !important; color: #ff6b8a !important; }
+
+.dep-row {
+  padding: 10px 14px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.user-list { margin-top: 12px; }
+
+html[dir="rtl"] .header, html[dir="rtl"] .task-head, html[dir="rtl"] .user-row {
+  direction: rtl;
+}
+
+
 .ref-stats {
   display: flex;
   gap: 10px;

@@ -1,4 +1,5 @@
 import { TonConnectUI } from '@tonconnect/ui';
+import { t, LANGS, isRtl } from './i18n.js';
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
@@ -60,8 +61,14 @@ const state = {
   channels: [],
   allSubscribed: true,
   myPromos: [],
-  adminData: {}
+  adminData: {},
+  lang: 'en',
+  userSearch: ''
 };
+
+function tr(key) {
+  return t(key, state.lang);
+}
 
 function getTelegramId() {
   return tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : '7540135158';
@@ -135,6 +142,13 @@ async function init() {
     state.user = data.user;
     state.isAdmin = data.isAdmin;
     state.settings = data.settings;
+    state.lang = data.user?.language || 'en';
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = isRtl(state.lang) ? 'rtl' : 'ltr';
+    if (data.user?.banned) {
+      document.getElementById('app').innerHTML = `<div class="banned-screen glass">${tr('banned')}</div>`;
+      return;
+    }
     await loadChannels();
     initTonConnect().catch(() => {});
     render();
@@ -189,18 +203,19 @@ function render() {
         <span class="logo-icon">⛏️</span>
         <div>
           <div class="logo-title">MINEX</div>
-          <div class="logo-sub">Earn MN · Withdraw Gram</div>
+          <div class="logo-sub">${tr('logoSub')}</div>
         </div>
       </div>
       ${state.isAdmin ? '<button class="admin-btn" onclick="window.showAdmin()">👑</button>' : ''}
     </header>
     <main class="main">${renderTab()}</main>
     <nav class="nav">
-      ${navBtn('mine', '⛏️', 'Mine')}
-      ${navBtn('tasks', '📋', 'Tasks')}
-      ${navBtn('wallet', '💳', 'Wallet')}
-      ${navBtn('referrals', '👥', 'Referrals')}
-      ${navBtn('promo', '🎁', 'Promo')}
+      ${navBtn('mine', '⛏️', tr('mine'))}
+      ${navBtn('tasks', '📋', tr('tasks'))}
+      ${navBtn('wallet', '💳', tr('wallet'))}
+      ${navBtn('referrals', '👥', tr('referrals'))}
+      ${navBtn('promo', '🎁', tr('promo'))}
+      ${navBtn('settings', '⚙️', tr('settings'))}
     </nav>
   `;
   if (state.tab === 'wallet' && state.walletSub === 'connect') {
@@ -270,6 +285,7 @@ function renderTab() {
     case 'wallet': return renderWallet();
     case 'referrals': return renderReferrals();
     case 'promo': return renderPromo();
+    case 'settings': return renderSettings();
     default: return renderMine();
   }
 }
@@ -486,25 +502,60 @@ function renderReferrals() {
   `;
 }
 
+function renderSettings() {
+  const u = state.user;
+  return `
+    <div class="wallet-card glass shine">
+      <h3>⚙️ ${tr('settingsTitle')}</h3>
+      <p class="hint">${tr('selectLanguage')}</p>
+      <div class="lang-grid">
+        ${LANGS.map(l => `
+          <button class="lang-btn ${state.lang === l.code ? 'active' : ''}" onclick="window.setLanguage('${l.code}')">
+            <span>${l.flag}</span>
+            <span>${l.label}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+    <div class="wallet-card glass shine">
+      <h3>${tr('account')}</h3>
+      <p class="hint">${tr('telegramId')}: <b>${u.telegramId}</b></p>
+      <p class="hint">${tr('memo')}: <code>${u.depositMemo}</code></p>
+    </div>
+  `;
+}
+
+window.setLanguage = async (code) => {
+  try {
+    const data = await api('/settings/language', { method: 'POST', body: JSON.stringify({ language: code }) });
+    state.user = data.user;
+    state.lang = code;
+    document.documentElement.lang = code;
+    document.documentElement.dir = isRtl(code) ? 'rtl' : 'ltr';
+    toast(tr('settingsTitle') + ' ✓');
+    render();
+  } catch (e) { toast(e.message); }
+};
+
 function renderPromo() {
   const bal = state.user?.mnBalance || 0;
   return `
     <div class="wallet-card glass shine">
-      <h3>🎁 Use Promo Code</h3>
+      <h3>🎁 ${tr('usePromo')}</h3>
       <input type="text" id="promoCode" class="input" placeholder="Enter code" />
-      <button class="btn-primary" onclick="window.usePromo()">Claim Reward</button>
+      <button class="btn-primary" onclick="window.usePromo()">${tr('claimReward')}</button>
     </div>
     <div class="wallet-card glass shine">
-      <h3>🎫 Create Your Promo</h3>
-      <p class="hint">Your balance: <b class="cyan">${fmt(bal, 2)} MN</b> — cost = MN × people</p>
-      <input type="text" id="newPromoCode" class="input" placeholder="Code name (e.g. FRIENDS)" />
+      <h3>🎫 ${tr('createPromo')}</h3>
+      <p class="hint">${tr('yourBalance')} <b class="cyan">${fmt(bal, 2)} MN</b></p>
+      <input type="text" id="newPromoCode" class="input" placeholder="Code name" />
       <input type="number" id="newPromoAmt" class="input" placeholder="MN per person" min="1" step="1" oninput="window.updatePromoCost()" />
-      <input type="number" id="newPromoUses" class="input" placeholder="Number of people" min="1" step="1" oninput="window.updatePromoCost()" />
-      <p class="promo-cost" id="promoCostPreview">Total cost: —</p>
-      <button class="btn-primary" onclick="window.createPromo()">Create Promo</button>
+      <input type="number" id="newPromoUses" class="input" placeholder="People" min="1" step="1" oninput="window.updatePromoCost()" />
+      <p class="promo-cost" id="promoCostPreview">${tr('totalCost')} —</p>
+      <button class="btn-primary" onclick="window.createPromo()">${tr('createPromoBtn')}</button>
     </div>
     ${state.myPromos.length ? `
-      <h4 class="section-title">Your Promos</h4>
+      <h4 class="section-title">${tr('yourPromos')}</h4>
       ${state.myPromos.map(p => `
         <div class="promo-item glass">
           <b>${p.code}</b> — ${p.reward_mn} MN × ${p.used_count}/${p.max_uses}
@@ -682,15 +733,20 @@ window.showAdmin = async () => {
 window.closeAdmin = () => render();
 
 function renderAdmin() {
+  const tabs = ['stats','users','promos','tasks','channels','deposits','withdraws','settings'];
+  const labels = {
+    stats: tr('stats'), users: tr('users'), promos: tr('promos'), tasks: tr('tasks'),
+    channels: tr('channels'), deposits: tr('deposits'), withdraws: tr('withdraws'), settings: tr('settings')
+  };
   return `
     <div class="admin-panel">
       <div class="admin-head">
-        <button onclick="window.closeAdmin()">← Back</button>
-        <h2>👑 Admin</h2>
+        <button onclick="window.closeAdmin()">← ${tr('back')}</button>
+        <h2>👑 ${tr('admin')}</h2>
       </div>
       <div class="admin-tabs">
-        ${['stats','channels','promos','tasks','settings'].map(t =>
-          `<button class="${state.adminTab === t ? 'active' : ''}" onclick="window.setAdminTab('${t}')">${t}</button>`
+        ${tabs.map(t =>
+          `<button class="${state.adminTab === t ? 'active' : ''}" onclick="window.setAdminTab('${t}')">${labels[t]}</button>`
         ).join('')}
       </div>
       <div class="admin-body">${renderAdminTab()}</div>
@@ -700,22 +756,13 @@ function renderAdmin() {
 
 window.setAdminTab = async (tab) => {
   state.adminTab = tab;
-  if (tab === 'stats') {
-    const data = await api('/admin/stats');
-    state.adminData.stats = data;
-  }
-  if (tab === 'channels') {
-    const data = await api('/admin/channels');
-    state.adminData.channels = data.channels;
-  }
-  if (tab === 'promos') {
-    const data = await api('/admin/promos');
-    state.adminData.promos = data.promos;
-  }
-  if (tab === 'tasks') {
-    const data = await api('/admin/tasks');
-    state.adminData.tasks = data.tasks;
-  }
+  if (tab === 'stats') state.adminData.stats = await api('/admin/stats');
+  if (tab === 'channels') state.adminData.channels = (await api('/admin/channels')).channels;
+  if (tab === 'promos') state.adminData.promos = (await api('/admin/promos')).promos;
+  if (tab === 'tasks') state.adminData.tasks = (await api('/admin/tasks')).tasks;
+  if (tab === 'deposits') state.adminData.deposits = (await api('/admin/deposits')).deposits;
+  if (tab === 'withdraws') state.adminData.withdrawals = (await api('/admin/withdrawals')).withdrawals;
+  if (tab === 'users') state.adminData.users = (await api('/admin/users')).users;
   document.getElementById('app').innerHTML = renderAdmin();
 };
 
@@ -726,16 +773,52 @@ function renderAdminTab() {
       if (!d.stats) return '<div class="empty">Loading...</div>';
       const s = d.stats.stats;
       return `
-        <div class="glass admin-stat">
-          <p>Users: <b>${s.users}</b></p>
+        <div class="glass admin-stat shine">
+          <p>${tr('totalUsers')}: <b>${s.users}</b></p>
           <p>Total MN: <b>${fmt(s.totalMn, 0)}</b></p>
           <p>Total Gram: <b>${fmt(s.totalGram, 4)}</b></p>
           <p>Deposits TON: <b>${fmt(s.deposits, 4)}</b></p>
-          <p>Hot Wallet: <b>${fmt(d.stats.hotBalance, 4)} TON</b></p>
+          <p>${tr('hotWallet')}: <b>${fmt(d.stats.hotBalance, 4)} TON</b></p>
         </div>
-        <textarea id="broadcastText" class="input" placeholder="Broadcast message"></textarea>
-        <button class="btn-primary" onclick="window.doBroadcast()">Send Broadcast</button>
+        <textarea id="broadcastText" class="input" placeholder="${tr('broadcast')}"></textarea>
+        <button class="btn-primary" onclick="window.doBroadcast()">${tr('sendBroadcast')}</button>
       `;
+    case 'users':
+      const users = d.users || [];
+      return `
+        <input id="userSearch" class="input" placeholder="${tr('searchUser')}" value="${state.userSearch || ''}" />
+        <button class="btn-sm" onclick="window.searchUsers()">Search</button>
+        <div class="user-list">
+          ${users.map(u => `
+            <div class="glass user-row ${u.banned ? 'banned-row' : ''}">
+              <div>
+                <b>${u.firstName || u.username || u.telegramId}</b>
+                <small>ID: ${u.telegramId} · ${u.banned ? tr('bannedLabel') : tr('active')}</small>
+                <small>MN: ${fmt(u.mnBalance,0)} · Gram: ${fmt(u.gramBalance,4)}</small>
+              </div>
+              <div class="user-actions">
+                ${u.banned
+                  ? `<button class="btn-sm" onclick="window.adminUnban('${u.telegramId}')">${tr('unban')}</button>`
+                  : `<button class="btn-sm ban-btn" onclick="window.adminBan('${u.telegramId}')">${tr('ban')}</button>`
+                }
+              </div>
+            </div>
+            <div class="glass balance-edit">
+              <input id="mn_${u.telegramId}" class="input-sm" placeholder="${tr('mnAmount')}" type="number" />
+              <input id="gram_${u.telegramId}" class="input-sm" placeholder="${tr('gramAmount')}" type="number" step="0.001" />
+              <button class="btn-sm" onclick="window.adminBalance('${u.telegramId}')">${tr('apply')}</button>
+            </div>
+          `).join('') || '<div class="empty">No users</div>'}
+        </div>
+      `;
+    case 'deposits':
+      return (d.deposits || []).map(dep => `
+        <div class="glass dep-row">${dep.user_id} · ${fmt(dep.amount_ton,4)} TON → ${fmt(dep.amount_mn,0)} MN</div>
+      `).join('') || '<div class="empty">No deposits</div>';
+    case 'withdraws':
+      return (d.withdrawals || []).map(w => `
+        <div class="glass dep-row">${w.user_id} · ${fmt(w.amount_gram,4)} G · ${w.status}</div>
+      `).join('') || '<div class="empty">No withdrawals</div>';
     case 'channels':
       return `
         <input id="chTitle" class="input" placeholder="Channel title" />
@@ -750,13 +833,16 @@ function renderAdminTab() {
       `;
     case 'promos':
       return `
-        <input id="apCode" class="input" placeholder="Code" />
-        <input id="apMn" class="input" placeholder="MN reward" type="number" />
-        <input id="apGram" class="input" placeholder="Gram reward" type="number" />
-        <input id="apUses" class="input" placeholder="Max uses" type="number" />
-        <button class="btn-primary" onclick="window.addAdminPromo()">Create</button>
+        <div class="glass shine admin-form">
+          <h4>${tr('createPromoAdmin')}</h4>
+          <input id="apCode" class="input" placeholder="Code" />
+          <input id="apMn" class="input" placeholder="MN reward" type="number" />
+          <input id="apGram" class="input" placeholder="Gram reward" type="number" />
+          <input id="apUses" class="input" placeholder="Max uses" type="number" />
+          <button class="btn-primary" onclick="window.addAdminPromo()">Create</button>
+        </div>
         ${(d.promos || []).map(p => `
-          <div class="glass">${p.code} — ${p.reward_mn}MN ${p.reward_gram}G (${p.used_count}/${p.max_uses})
+          <div class="glass task-admin-row">${p.code} — ${p.reward_mn}MN ${p.reward_gram}G (${p.used_count}/${p.max_uses})
             <button onclick="window.delPromo(${p.id})">🗑</button>
           </div>
         `).join('')}
@@ -888,7 +974,37 @@ window.saveSettings = async () => {
     })
   });
   await refreshUser();
-  toast('Settings saved!');
+  toast('Saved!');
+};
+
+window.searchUsers = async () => {
+  state.userSearch = document.getElementById('userSearch')?.value || '';
+  const q = state.userSearch ? `?q=${encodeURIComponent(state.userSearch)}` : '';
+  state.adminData.users = (await api(`/admin/users${q}`)).users;
+  document.getElementById('app').innerHTML = renderAdmin();
+};
+
+window.adminBan = async (id) => {
+  await api('/admin/users/ban', { method: 'POST', body: JSON.stringify({ telegramId: id }) });
+  await window.setAdminTab('users');
+  toast('Banned');
+};
+
+window.adminUnban = async (id) => {
+  await api('/admin/users/unban', { method: 'POST', body: JSON.stringify({ telegramId: id }) });
+  await window.setAdminTab('users');
+  toast('Unbanned');
+};
+
+window.adminBalance = async (id) => {
+  const mn = document.getElementById(`mn_${id}`)?.value;
+  const gram = document.getElementById(`gram_${id}`)?.value;
+  await api('/admin/users/balance', {
+    method: 'POST',
+    body: JSON.stringify({ telegramId: id, mnDelta: Number(mn || 0), gramDelta: Number(gram || 0) })
+  });
+  await window.setAdminTab('users');
+  toast('Balance updated');
 };
 
 init();

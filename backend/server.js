@@ -33,6 +33,15 @@ import {
   completeTask,
   getDeposits,
   setWallet,
+  setLanguage,
+  isUserBanned,
+  banUser,
+  unbanUser,
+  adjustBalance,
+  searchUsers,
+  getAllUsers,
+  getAllWithdrawals,
+  sanitizeAdminUser,
   getSetting,
   setSetting
 } from './db.js';
@@ -78,6 +87,16 @@ function isAdmin(id) {
   return String(id) === ADMIN_ID;
 }
 
+function checkBanned(req, res) {
+  const id = verifyTelegramUser(req);
+  if (!id) return null;
+  if (isUserBanned(id)) {
+    res.status(403).json({ error: 'Account banned', code: 'banned' });
+    return null;
+  }
+  return id;
+}
+
 app.post('/api/webhook', async (req, res) => {
   try {
     await processUpdate(req.body);
@@ -92,6 +111,7 @@ app.get('/api/health', (_, res) => res.json({ ok: true }));
 app.post('/api/auth', (req, res) => {
   const id = verifyTelegramUser(req);
   if (!id) return res.status(401).json({ error: 'Unauthorized' });
+  if (isUserBanned(id)) return res.status(403).json({ error: 'Account banned', code: 'banned' });
 
   const { username, firstName, referrerId } = req.body;
   const user = getOrCreateUser(id, {
@@ -105,6 +125,16 @@ app.post('/api/auth', (req, res) => {
     isAdmin: isAdmin(id),
     settings: getPublicSettings()
   });
+});
+
+app.post('/api/settings/language', (req, res) => {
+  const id = checkBanned(req, res);
+  if (!id) return;
+  const { language } = req.body;
+  const result = setLanguage(id, language);
+  if (result.error) return res.status(400).json(result);
+  const user = getUser(id);
+  res.json({ user: sanitizeUser(user) });
 });
 
 function getPublicSettings() {
@@ -121,6 +151,7 @@ function getPublicSettings() {
 }
 
 function sanitizeUser(u) {
+  if (!u) return null;
   return {
     telegramId: u.telegram_id,
     username: u.username,
@@ -131,6 +162,8 @@ function sanitizeUser(u) {
     depositMemo: u.deposit_memo,
     lastMineAt: u.last_mine_at,
     referrerId: u.referrer_id,
+    language: u.language || 'en',
+    banned: u.banned === 1,
     dailyReward: dailyMineReward(u.mn_balance)
   };
 }
@@ -377,6 +410,47 @@ app.get('/api/admin/deposits', (req, res) => {
   const id = verifyTelegramUser(req);
   if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
   res.json({ deposits: getDeposits() });
+});
+
+app.get('/api/admin/withdrawals', (req, res) => {
+  const id = verifyTelegramUser(req);
+  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+  res.json({ withdrawals: getAllWithdrawals() });
+});
+
+app.get('/api/admin/users', (req, res) => {
+  const id = verifyTelegramUser(req);
+  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+  const q = req.query.q || '';
+  const users = q ? searchUsers(q, 100) : getAllUsers(100);
+  res.json({ users: users.map(sanitizeAdminUser) });
+});
+
+app.post('/api/admin/users/ban', (req, res) => {
+  const id = verifyTelegramUser(req);
+  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+  const { telegramId } = req.body;
+  if (!telegramId) return res.status(400).json({ error: 'telegramId required' });
+  banUser(telegramId);
+  res.json({ success: true, user: sanitizeAdminUser(getUser(telegramId)) });
+});
+
+app.post('/api/admin/users/unban', (req, res) => {
+  const id = verifyTelegramUser(req);
+  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+  const { telegramId } = req.body;
+  if (!telegramId) return res.status(400).json({ error: 'telegramId required' });
+  unbanUser(telegramId);
+  res.json({ success: true, user: sanitizeAdminUser(getUser(telegramId)) });
+});
+
+app.post('/api/admin/users/balance', (req, res) => {
+  const id = verifyTelegramUser(req);
+  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+  const { telegramId, mnDelta, gramDelta } = req.body;
+  const result = adjustBalance(telegramId, mnDelta, gramDelta);
+  if (result.error) return res.status(400).json(result);
+  res.json({ success: true, user: sanitizeAdminUser(getUser(telegramId)) });
 });
 
 app.post('/api/admin/settings', (req, res) => {
