@@ -228,25 +228,34 @@ function renderMine() {
     <p class="mine-hint">Tap to collect — resets every 24 hours</p>`;
   }
 
+  const particles = Array.from({ length: 12 }, (_, i) =>
+    `<span class="particle" style="--i:${i}"></span>`
+  ).join('');
+
   return `
-    <div class="balance-card glass">
+    <div class="balance-card glass shine">
       <div class="balance-row">
         <div class="balance-item">
           <span class="label">MN Balance</span>
           <span class="value cyan">${fmt(u.mnBalance, 2)}</span>
         </div>
+        <div class="divider"></div>
         <div class="balance-item">
           <span class="label">Gram Balance</span>
           <span class="value purple">${fmt(u.gramBalance, 4)}</span>
         </div>
       </div>
     </div>
-    <div class="mine-card glass ${noBalance ? 'mine-empty' : ''}">
-      <div class="mine-ring ${noBalance ? 'paused' : onCooldown ? 'cooldown' : ''}">
-        <div class="mine-inner">
+    <div class="mine-card glass shine ${noBalance ? 'mine-empty' : 'mining-active'}">
+      <div class="mine-orbit ${noBalance ? 'paused' : onCooldown ? 'cooldown' : 'active'}">
+        <div class="orbit-ring r1"></div>
+        <div class="orbit-ring r2"></div>
+        <div class="orbit-core">
+          <div class="core-glow"></div>
           <div class="mine-rate">${noBalance ? '—' : fmt(u.dailyReward, 4)}</div>
           <div class="mine-label">${noBalance ? 'No MN yet' : 'Gram / 24h'}</div>
         </div>
+        ${!noBalance ? `<div class="particles">${particles}</div>` : ''}
       </div>
       <p class="mine-info">${rate} Gram every 24h per <b>${perThousand} MN</b></p>
       ${actionBtn}
@@ -254,19 +263,44 @@ function renderMine() {
   `;
 }
 
+function taskTypeMeta(type) {
+  const map = {
+    channel: { icon: '📢', label: 'Channel' },
+    group: { icon: '👥', label: 'Group' },
+    bot: { icon: '🤖', label: 'Bot' },
+    youtube: { icon: '▶️', label: 'YouTube' },
+    twitter: { icon: '𝕏', label: 'Twitter' },
+    link: { icon: '🔗', label: 'Link' }
+  };
+  return map[type] || map.link;
+}
+
 function renderTasks() {
-  if (!state.tasks.length) return '<div class="empty">No tasks yet</div>';
-  return state.tasks.map(t => `
-    <div class="task-card glass">
-      <div class="task-head">
-        <h3>${t.title}</h3>
-        <span class="reward">+${t.reward_mn} MN ${t.reward_gram ? `+ ${t.reward_gram} G` : ''}</span>
+  if (!state.tasks.length) return '<div class="empty glass">No tasks yet — check back soon</div>';
+  return state.tasks.map(t => {
+    const meta = taskTypeMeta(t.type);
+    const done = Number(t.completed) === 1;
+    const needsVerify = t.verify || ['channel', 'group'].includes(t.type);
+    return `
+      <div class="task-card glass shine ${done ? 'done' : ''}">
+        <div class="task-head">
+          <div>
+            <span class="task-type">${meta.icon} ${meta.label}</span>
+            <h3>${t.title}</h3>
+          </div>
+          <span class="reward">+${t.reward_mn} MN</span>
+        </div>
+        ${t.description ? `<p>${t.description}</p>` : ''}
+        <div class="task-actions">
+          ${t.url && !done ? `<a href="${t.url}" target="_blank" class="btn-open" onclick="window.openTaskLink(event, '${t.url}')">Open</a>` : ''}
+          ${done
+            ? `<button class="btn-sm done" disabled>✅ Done</button>`
+            : `<button class="btn-sm verify" onclick="window.completeTask(${t.id})">${needsVerify ? 'Verify' : 'Claim'}</button>`
+          }
+        </div>
       </div>
-      <p>${t.description || ''}</p>
-      ${t.url ? `<a href="${t.url}" target="_blank" class="task-link">Open →</a>` : ''}
-      <button class="btn-sm" onclick="window.completeTask(${t.id})">Complete</button>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 function renderWallet() {
@@ -352,18 +386,20 @@ function renderReferrals() {
 }
 
 function renderPromo() {
+  const bal = state.user?.mnBalance || 0;
   return `
-    <div class="wallet-card glass">
+    <div class="wallet-card glass shine">
       <h3>🎁 Use Promo Code</h3>
       <input type="text" id="promoCode" class="input" placeholder="Enter code" />
-      <button class="btn-primary" onclick="window.usePromo()">Claim</button>
+      <button class="btn-primary" onclick="window.usePromo()">Claim Reward</button>
     </div>
-    <div class="wallet-card glass">
+    <div class="wallet-card glass shine">
       <h3>🎫 Create Your Promo</h3>
-      <p class="hint">Distribute MN from your balance to friends</p>
-      <input type="text" id="newPromoCode" class="input" placeholder="Code name" />
-      <input type="number" id="newPromoAmt" class="input" placeholder="MN per person" />
-      <input type="number" id="newPromoUses" class="input" placeholder="Number of people" />
+      <p class="hint">Your balance: <b class="cyan">${fmt(bal, 2)} MN</b> — cost = MN × people</p>
+      <input type="text" id="newPromoCode" class="input" placeholder="Code name (e.g. FRIENDS)" />
+      <input type="number" id="newPromoAmt" class="input" placeholder="MN per person" min="1" step="1" oninput="window.updatePromoCost()" />
+      <input type="number" id="newPromoUses" class="input" placeholder="Number of people" min="1" step="1" oninput="window.updatePromoCost()" />
+      <p class="promo-cost" id="promoCostPreview">Total cost: —</p>
       <button class="btn-primary" onclick="window.createPromo()">Create Promo</button>
     </div>
     ${state.myPromos.length ? `
@@ -446,25 +482,52 @@ window.usePromo = async () => {
 
 window.createPromo = async () => {
   const code = document.getElementById('newPromoCode').value.trim();
-  const rewardMn = document.getElementById('newPromoAmt').value;
-  const maxUses = document.getElementById('newPromoUses').value;
+  const rewardMn = Number(document.getElementById('newPromoAmt').value);
+  const maxUses = Number(document.getElementById('newPromoUses').value);
+  if (!code || !rewardMn || !maxUses) {
+    toast('Fill code, MN amount, and people count');
+    return;
+  }
+  const total = rewardMn * maxUses;
+  if (total > (state.user?.mnBalance || 0)) {
+    toast(`Need ${total} MN (you have ${fmt(state.user.mnBalance, 2)})`);
+    return;
+  }
   try {
     const data = await api('/promo/create', {
       method: 'POST',
-      body: JSON.stringify({ code, rewardMn: Number(rewardMn), maxUses: Number(maxUses) })
+      body: JSON.stringify({ code, rewardMn, maxUses })
     });
     state.user = data.user;
     state.myPromos = data.promos;
-    toast('Promo created!');
+    toast(`Promo created! Locked ${data.totalCost} MN`);
     render();
   } catch (e) { toast(e.message); }
+};
+
+window.updatePromoCost = () => {
+  const amt = Number(document.getElementById('newPromoAmt')?.value) || 0;
+  const uses = Number(document.getElementById('newPromoUses')?.value) || 0;
+  const el = document.getElementById('promoCostPreview');
+  if (!el) return;
+  const total = amt * uses;
+  const ok = total > 0 && total <= (state.user?.mnBalance || 0);
+  el.textContent = total > 0 ? `Total cost: ${total} MN` : 'Total cost: —';
+  el.style.color = ok || total === 0 ? '' : '#ff6b8a';
+};
+
+window.openTaskLink = (e, url) => {
+  e.preventDefault();
+  if (tg?.openLink) tg.openLink(url);
+  else if (tg?.openTelegramLink && url.includes('t.me')) tg.openTelegramLink(url);
+  else window.open(url, '_blank');
 };
 
 window.completeTask = async (id) => {
   try {
     const data = await api('/tasks/complete', { method: 'POST', body: JSON.stringify({ taskId: id }) });
     state.user = data.user;
-    toast('Task completed!');
+    toast(`Verified! +${data.rewardMn} MN`);
     await loadTasks();
     render();
   } catch (e) { toast(e.message); }
@@ -573,13 +636,26 @@ function renderAdminTab() {
       `;
     case 'tasks':
       return `
-        <input id="tTitle" class="input" placeholder="Title" />
-        <input id="tDesc" class="input" placeholder="Description" />
-        <input id="tMn" class="input" placeholder="MN reward" type="number" />
-        <input id="tUrl" class="input" placeholder="URL" />
-        <button class="btn-primary" onclick="window.addAdminTask()">Add Task</button>
+        <div class="glass shine admin-form">
+          <input id="tTitle" class="input" placeholder="Task title" />
+          <input id="tDesc" class="input" placeholder="Description (optional)" />
+          <select id="tType" class="input" onchange="window.onTaskTypeChange()">
+            <option value="channel">📢 Telegram Channel</option>
+            <option value="group">👥 Telegram Group</option>
+            <option value="bot">🤖 Telegram Bot</option>
+            <option value="youtube">▶️ YouTube</option>
+            <option value="twitter">𝕏 Twitter / X</option>
+            <option value="link">🔗 External Link</option>
+          </select>
+          <input id="tUrl" class="input" placeholder="Open URL (t.me/... or https://...)" />
+          <input id="tChatId" class="input" placeholder="@username or chat id (for verify)" />
+          <input id="tMn" class="input" placeholder="MN reward" type="number" />
+          <p class="hint" id="tVerifyHint">Bot must be admin in the channel/group to verify</p>
+          <button class="btn-primary" onclick="window.addAdminTask()">Add Task</button>
+        </div>
         ${(d.tasks || []).map(t => `
-          <div class="glass">${t.title} — ${t.reward_mn} MN
+          <div class="glass task-admin-row">
+            <div><b>${t.title}</b> · ${t.type} · +${t.reward_mn} MN</div>
             <button onclick="window.delTask(${t.id})">🗑</button>
           </div>
         `).join('')}
@@ -643,12 +719,30 @@ window.addAdminTask = async () => {
     body: JSON.stringify({
       title: document.getElementById('tTitle').value,
       description: document.getElementById('tDesc').value,
-      rewardMn: document.getElementById('tMn').value,
+      type: document.getElementById('tType').value,
       url: document.getElementById('tUrl').value,
-      type: 'link'
+      chatId: document.getElementById('tChatId').value,
+      rewardMn: document.getElementById('tMn').value,
+      verify: ['channel', 'group'].includes(document.getElementById('tType').value)
     })
   });
   await window.setAdminTab('tasks');
+  toast('Task added!');
+};
+
+window.onTaskTypeChange = () => {
+  const type = document.getElementById('tType')?.value;
+  const hint = document.getElementById('tVerifyHint');
+  const chat = document.getElementById('tChatId');
+  if (!hint) return;
+  if (type === 'channel' || type === 'group') {
+    hint.textContent = 'Bot must be admin — users Verify after joining';
+    if (chat) chat.placeholder = '@channel or @group (required for verify)';
+  } else if (type === 'bot') {
+    hint.textContent = 'User opens bot link then claims reward';
+  } else {
+    hint.textContent = 'External link — user opens then claims';
+  }
 };
 
 window.delTask = async (id) => {

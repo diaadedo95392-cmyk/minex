@@ -42,14 +42,24 @@ export async function setMyCommands() {
 
 export async function checkChannelMembership(userId, channelUsername) {
   try {
+    let chatId = channelUsername;
+    if (chatId && !String(chatId).startsWith('@') && !/^-?\d+$/.test(String(chatId))) {
+      chatId = `@${chatId}`;
+    }
     const member = await tg('getChatMember', {
-      chat_id: channelUsername.startsWith('@') ? channelUsername : `@${channelUsername}`,
-      user_id: userId
+      chat_id: chatId,
+      user_id: Number(userId)
     });
     return ['member', 'administrator', 'creator'].includes(member.status);
-  } catch {
+  } catch (e) {
+    console.error('Membership check failed:', e.message);
     return false;
   }
+}
+
+export async function checkBotStarted(userId) {
+  // For bot tasks we cannot reliably check; treat as open verify after open
+  return true;
 }
 
 export async function answerCallback(callbackId, text = '') {

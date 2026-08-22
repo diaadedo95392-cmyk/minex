@@ -45,6 +45,8 @@ db.exec(`
     reward_gram REAL DEFAULT 0,
     type TEXT DEFAULT 'link',
     url TEXT,
+    chat_id TEXT,
+    verify INTEGER DEFAULT 0,
     active INTEGER DEFAULT 1
   );
 
@@ -236,10 +238,23 @@ function claimDailyMine(telegramId) {
 function createUserPromo(creatorId, code, rewardMn, maxUses) {
   const user = getUser(creatorId);
   if (!user) return { error: 'User not found' };
-  const totalCost = rewardMn * maxUses;
-  if (user.mn_balance < totalCost) return { error: 'Insufficient MN balance' };
+  const mn = Number(rewardMn);
+  const uses = Number(maxUses);
+  if (!code || !String(code).trim()) return { error: 'Enter a promo code name' };
+  if (!Number.isFinite(mn) || mn <= 0) return { error: 'MN per person must be > 0' };
+  if (!Number.isFinite(uses) || uses < 1 || !Number.isInteger(uses)) {
+    return { error: 'Number of people must be a whole number ≥ 1' };
+  }
+  const totalCost = mn * uses;
+  if (user.mn_balance < totalCost) {
+    return {
+      error: `Need ${totalCost} MN (you have ${user.mn_balance} MN)`,
+      need: totalCost,
+      have: user.mn_balance
+    };
+  }
 
-  const existing = db.prepare('SELECT id FROM promo_codes WHERE code = ?').get(code.toUpperCase());
+  const existing = db.prepare('SELECT id FROM promo_codes WHERE code = ?').get(String(code).trim().toUpperCase());
   if (existing) return { error: 'Code already exists' };
 
   db.prepare('UPDATE users SET mn_balance = mn_balance - ? WHERE telegram_id = ?')
@@ -248,7 +263,7 @@ function createUserPromo(creatorId, code, rewardMn, maxUses) {
   db.prepare(
     `INSERT INTO promo_codes (code, reward_mn, max_uses, creator_id, is_admin)
      VALUES (?, ?, ?, ?, 0)`
-  ).run(code.toUpperCase(), rewardMn, maxUses, String(creatorId));
+  ).run(String(code).trim().toUpperCase(), mn, uses, String(creatorId));
 
   return { success: true, totalCost };
 }
@@ -377,22 +392,39 @@ function getTasks() {
   return db.prepare('SELECT * FROM tasks WHERE active = 1').all();
 }
 
-function getAllTasks() {
-  return db.prepare('SELECT * FROM tasks ORDER BY id').all();
+function getTasksForUser(userId) {
+  return db.prepare(
+    `SELECT t.*,
+      CASE WHEN tc.user_id IS NOT NULL THEN 1 ELSE 0 END as completed
+     FROM tasks t
+     LEFT JOIN task_completions tc ON tc.task_id = t.id AND tc.user_id = ?
+     WHERE t.active = 1
+     ORDER BY completed ASC, t.id DESC`
+  ).all(String(userId));
 }
 
-function addTask(title, description, rewardMn, rewardGram, type, url) {
+function getAllTasks() {
+  return db.prepare('SELECT * FROM tasks ORDER BY id DESC').all();
+}
+
+function addTask(title, description, rewardMn, rewardGram, type, url, chatId, verify) {
+  const needsVerify = ['channel', 'group', 'bot'].includes(type) ? 1 : (verify ? 1 : 0);
   db.prepare(
-    `INSERT INTO tasks (title, description, reward_mn, reward_gram, type, url) VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(title, description, rewardMn, rewardGram, type, url);
+    `INSERT INTO tasks (title, description, reward_mn, reward_gram, type, url, chat_id, verify)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(title, description || '', rewardMn, rewardGram || 0, type || 'link', url || '', chatId || '', needsVerify);
 }
 
 function deleteTask(id) {
   db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
 }
 
+function getTask(id) {
+  return db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+}
+
 function completeTask(userId, taskId) {
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId);
+  const task = getTask(taskId);
   if (!task) return { error: 'Task not found' };
   const done = db.prepare('SELECT 1 FROM task_completions WHERE user_id = ? AND task_id = ?')
     .get(String(userId), taskId);
@@ -446,9 +478,11 @@ export {
   addChannel,
   deleteChannel,
   getTasks,
+  getTasksForUser,
   getAllTasks,
   addTask,
   deleteTask,
+  getTask,
   completeTask,
   getDeposits,
   setWallet,

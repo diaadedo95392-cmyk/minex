@@ -25,9 +25,11 @@ import {
   addChannel,
   deleteChannel,
   getTasks,
+  getTasksForUser,
   getAllTasks,
   addTask,
   deleteTask,
+  getTask,
   completeTask,
   getDeposits,
   setWallet,
@@ -228,12 +230,28 @@ app.get('/api/promo/my', (req, res) => {
 app.get('/api/tasks', (req, res) => {
   const id = verifyTelegramUser(req);
   if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  res.json({ tasks: getTasks() });
+  res.json({ tasks: getTasksForUser(id) });
 });
 
-app.post('/api/tasks/complete', (req, res) => {
+app.post('/api/tasks/complete', async (req, res) => {
   const id = verifyTelegramUser(req);
   if (!id) return res.status(401).json({ error: 'Unauthorized' });
+  const task = getTask(req.body.taskId);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const verifyTypes = ['channel', 'group'];
+  if (task.verify && verifyTypes.includes(task.type)) {
+    const chat = task.chat_id || task.url;
+    if (!chat) return res.status(400).json({ error: 'Task misconfigured' });
+    const ok = await checkChannelMembership(id, chat);
+    if (!ok) {
+      return res.status(400).json({
+        error: 'Not verified — join then press Verify again',
+        code: 'not_joined'
+      });
+    }
+  }
+
   const result = completeTask(id, req.body.taskId);
   if (result.error) return res.status(400).json(result);
   const user = getUser(id);
@@ -325,8 +343,18 @@ app.get('/api/admin/tasks', (req, res) => {
 app.post('/api/admin/tasks', (req, res) => {
   const id = verifyTelegramUser(req);
   if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
-  const { title, description, rewardMn, rewardGram, type, url } = req.body;
-  addTask(title, description, Number(rewardMn || 0), Number(rewardGram || 0), type, url);
+  const { title, description, rewardMn, rewardGram, type, url, chatId, verify } = req.body;
+  if (!title) return res.status(400).json({ error: 'Title required' });
+  addTask(
+    title,
+    description,
+    Number(rewardMn || 0),
+    Number(rewardGram || 0),
+    type || 'link',
+    url || '',
+    chatId || '',
+    verify
+  );
   res.json({ tasks: getAllTasks() });
 });
 
