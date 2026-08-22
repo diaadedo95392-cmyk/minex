@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import { join, dirname } from 'path';
+import { writeFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import {
   getOrCreateUser,
@@ -59,7 +60,8 @@ import {
   notifyDeposit,
   notifyWithdraw,
   broadcast,
-  checkChannelMembership
+  checkChannelMembership,
+  normalizeWebAppUrl
 } from './bot.js';
 import { startDepositMonitor, setDepositNotifier } from './depositMonitor.js';
 
@@ -470,6 +472,37 @@ app.post('/api/admin/settings', (req, res) => {
 });
 
 const frontendDist = join(__dirname, '../frontend/dist');
+
+function webAppBaseFromRequest(req) {
+  const fromEnv = normalizeWebAppUrl(process.env.WEBAPP_URL);
+  if (fromEnv) return fromEnv;
+  return `${req.protocol}://${req.get('host')}`;
+}
+
+function writeTonConnectManifest(baseUrl) {
+  const base = normalizeWebAppUrl(baseUrl);
+  if (!base) return;
+  const manifest = {
+    url: base,
+    name: 'Minex',
+    iconUrl: `${base}/tonconnect-icon.png`,
+    termsOfUseUrl: base,
+    privacyPolicyUrl: base
+  };
+  writeFileSync(join(frontendDist, 'tonconnect-manifest.json'), JSON.stringify(manifest, null, 2));
+}
+
+app.get('/tonconnect-manifest.json', (req, res) => {
+  const base = webAppBaseFromRequest(req);
+  res.json({
+    url: base,
+    name: 'Minex',
+    iconUrl: `${base}/tonconnect-icon.png`,
+    termsOfUseUrl: base,
+    privacyPolicyUrl: base
+  });
+});
+
 app.use(express.static(frontendDist));
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api')) return res.status(404).json({ error: 'Not found' });
@@ -486,11 +519,12 @@ async function start() {
   const server = app.listen(PORT, async () => {
     console.log(`Minex server on port ${PORT}`);
 
-    let webAppUrl = process.env.WEBAPP_URL;
+    let webAppUrl = normalizeWebAppUrl(process.env.WEBAPP_URL);
     if (!webAppUrl) {
       webAppUrl = `http://localhost:${PORT}`;
       console.warn('WEBAPP_URL not set — configure tunnel for Telegram');
     }
+    writeTonConnectManifest(webAppUrl);
     try {
       await initBot(webAppUrl);
     } catch (e) {

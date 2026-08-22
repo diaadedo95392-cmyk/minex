@@ -24,14 +24,34 @@ export async function deleteWebhook() {
   return tg('deleteWebhook');
 }
 
-export async function setChatMenuButton(webAppUrl) {
-  return tg('setChatMenuButton', {
+export async function setChatMenuButton(webAppUrl, chatId = null) {
+  const url = normalizeWebAppUrl(webAppUrl);
+  const body = {
     menu_button: {
       type: 'web_app',
       text: 'Open Minex',
-      web_app: { url: webAppUrl }
+      web_app: { url }
     }
-  });
+  };
+  if (chatId) body.chat_id = chatId;
+  return tg('setChatMenuButton', body);
+}
+
+export function normalizeWebAppUrl(url) {
+  if (!url) return url;
+  return String(url).trim().replace(/\/+$/, '');
+}
+
+/** Sync default + per-user menu "Open" buttons with current mini app URL */
+export async function syncOpenAppButton(webAppUrl, chatId = null) {
+  const url = normalizeWebAppUrl(webAppUrl);
+  if (!url || !url.startsWith('https://')) {
+    throw new Error('WEBAPP_URL must be a valid HTTPS URL');
+  }
+  await setChatMenuButton(url, chatId);
+  if (!chatId) {
+    console.log('Open Minex menu button set:', url);
+  }
 }
 
 export async function setMyCommands() {
@@ -125,11 +145,12 @@ function getWelcomeMessage(lang = 'en', firstName = 'Friend') {
 }
 
 function buildStartMarkup(webAppUrl) {
+  const url = normalizeWebAppUrl(webAppUrl);
   const newsUrl = process.env.NEWS_CHANNEL_URL || 'https://t.me/Minexaa';
   const rows = [
     [{
       text: 'Open Minex',
-      web_app: { url: webAppUrl },
+      web_app: { url },
       style: 'success',
       icon_custom_emoji_id: PE.app.id
     }],
@@ -154,8 +175,14 @@ export async function handleStart(chatId, userId, username, firstName, startPara
   const user = getOrCreateUser(userId, { username, first_name: firstName, referrer_id: referrerId });
   const lang = user?.language || 'en';
 
-  const webAppUrl = process.env.WEBAPP_URL;
+  const webAppUrl = normalizeWebAppUrl(process.env.WEBAPP_URL);
   const markup = buildStartMarkup(webAppUrl);
+
+  try {
+    await syncOpenAppButton(webAppUrl, chatId);
+  } catch (e) {
+    console.error('Menu button sync failed for user:', e.message);
+  }
 
   try {
     await sendMessage(chatId, getWelcomeMessage(lang, firstName), markup);
@@ -193,11 +220,12 @@ export async function processUpdate(update) {
 }
 
 export async function initBot(webAppUrl) {
-  process.env.WEBAPP_URL = webAppUrl;
+  const url = normalizeWebAppUrl(webAppUrl);
+  process.env.WEBAPP_URL = url;
   await deleteWebhook();
   await setMyCommands();
-  await setChatMenuButton(webAppUrl);
-  const webhookUrl = `${webAppUrl.replace(/\/$/, '')}/api/webhook`;
+  await syncOpenAppButton(url);
+  const webhookUrl = `${url}/api/webhook`;
   await setWebhook(webhookUrl);
   console.log('Bot webhook set:', webhookUrl);
 }
