@@ -17,13 +17,15 @@ html, body {
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: hidden;
 }
 
 #app {
   position: relative;
   min-height: 100vh;
-  padding-bottom: 100px;
+  min-height: 100dvh;
+  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
 }
 
 .bg-grid {
@@ -739,6 +741,51 @@ html[dir="rtl"] .header, html[dir="rtl"] .task-head, html[dir="rtl"] .user-row {
   padding: 12px 16px;
   margin-bottom: 8px;
   font-size: 13px;
+}
+
+.ref-link {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ref-link:active {
+  border-color: rgba(34, 240, 255, 0.45);
+  box-shadow: 0 0 16px rgba(34, 240, 255, 0.15);
+}
+
+.ref-user-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ref-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ref-username {
+  font-size: 12px;
+  color: var(--cyan);
+}
+
+.ref-id {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ref-id b {
+  color: var(--text);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
 }
 
 .section-title {

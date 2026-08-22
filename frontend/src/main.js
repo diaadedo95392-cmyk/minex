@@ -5,8 +5,13 @@ const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
+  if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+  if (typeof tg.requestFullscreen === 'function') {
+    try { tg.requestFullscreen(); } catch {}
+  }
   tg.setHeaderColor('#0a0a12');
   tg.setBackgroundColor('#0a0a12');
+  if (typeof tg.setBottomBarColor === 'function') tg.setBottomBarColor('#0a0a12');
 }
 
 let tonConnectUI = null;
@@ -481,6 +486,14 @@ function renderConnect(u) {
   `;
 }
 
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function renderReferrals() {
   return `
     <div class="wallet-card glass">
@@ -496,11 +509,28 @@ function renderReferrals() {
       </div>
       <button class="btn-sm" onclick="window.shareRef()">${tr('shareLink')}</button>
     </div>
-    ${state.referrals.length ? state.referrals.map(r => `
-      <div class="ref-item glass">${r.firstName || r.username || r.telegramId} — ${fmt(r.mnBalance, 0)} MN</div>
-    `).join('') : `<div class="empty">${tr('noReferrals')}</div>`}
+    ${state.referrals.length ? state.referrals.map(r => {
+      const name = escapeHtml(r.firstName || r.username || tr('telegramId'));
+      const username = r.username ? `@${escapeHtml(r.username)}` : '';
+      return `
+      <button type="button" class="ref-item glass ref-link" onclick="window.openRefProfile('${r.telegramId}', '${r.username || ''}')">
+        <div class="ref-user-main">
+          <span class="ref-name">${name}</span>
+          ${username ? `<span class="ref-username">${username}</span>` : ''}
+        </div>
+        <span class="ref-id">${tr('telegramId')}: <b>${r.telegramId}</b></span>
+      </button>`;
+    }).join('') : `<div class="empty">${tr('noReferrals')}</div>`}
   `;
 }
+
+window.openRefProfile = (telegramId, username) => {
+  const url = username
+    ? `https://t.me/${username}`
+    : `tg://user?id=${telegramId}`;
+  if (tg?.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, '_blank');
+};
 
 function renderSettings() {
   const u = state.user;
