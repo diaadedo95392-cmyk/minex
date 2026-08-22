@@ -65,116 +65,79 @@ export async function answerCallback(callbackId, text = '') {
   return tg('answerCallbackQuery', { callback_query_id: callbackId, text });
 }
 
-/** Decorative unicode emojis (reliable across all Telegram clients) */
+/** Verified custom emoji id (works with this bot) */
+const ICON_EMOJI_ID = '5368324170671202286';
+
 const E = {
-  gem: '💎',
-  star: '⭐',
-  fire: '🔥',
-  rocket: '🚀',
-  gift: '🎁',
-  bolt: '⚡',
-  money: '💰',
-  check: '✅',
-  mine: '⛏️',
-  people: '👥'
+  cool: '😎',
+  coin: '🪙',
+  friends: '👥',
+  down: '👇',
+  news: '📢',
+  check: '✅'
 };
 
-const WELCOME = {
-  en: `${E.gem} <b>Welcome to MINEX</b> ${E.star}
-
-${E.fire} <b>Earn MN · Withdraw Gram</b>
-
-━━━━━━━━━━━━━━━━━━━━
-${E.mine} <b>Daily Mining</b>
-   Earn Gram from your MN balance
-
-${E.bolt} <b>Auto Deposit</b>
-   Unique memo · instant credit
-
-${E.money} <b>Withdraw</b>
-   Gram sent to your wallet
-
-${E.people} <b>Referrals</b>
-   50 MN + 5% of daily mining
-
-${E.gift} <b>Promo Codes</b>
-   Share rewards with friends
-━━━━━━━━━━━━━━━━━━━━
-
-${E.rocket} Tap <b>Open Minex</b> below to start!`,
-
-  ar: `${E.gem} <b>مرحباً في MINEX</b> ${E.star}
-
-${E.fire} <b>اكسب MN · اسحب Gram</b>
-
-━━━━━━━━━━━━━━━━━━━━
-${E.mine} <b>التعدين اليومي</b>
-   اكسب Gram من رصيد MN
-
-${E.bolt} <b>إيداع تلقائي</b>
-   ميمو خاص · إضافة فورية
-
-${E.money} <b>السحب</b>
-   Gram لمحفظتك مباشرة
-
-${E.people} <b>الإحالات</b>
-   50 MN + 5% من تعدينهم
-
-${E.gift} <b>برومو كود</b>
-   شارك المكافآت مع أصدقائك
-━━━━━━━━━━━━━━━━━━━━
-
-${E.rocket} اضغط <b>Open Minex</b> للبدء!`,
-
-  fa: `${E.gem} <b>خوش آمدید به MINEX</b> ${E.star}
-
-${E.fire} <b>MN بساز · Gram برداشت</b>
-
-━━━━━━━━━━━━━━━━━━━━
-${E.mine} <b>استخراج روزانه</b>
-   Gram از موجودی MN
-
-${E.bolt} <b>واریز خودکار</b>
-   memo شخصی · اعتبار فوری
-
-${E.money} <b>برداشت</b>
-   Gram به کیف پول شما
-
-${E.people} <b>معرفی</b>
-   50 MN + 5% استخراج روزانه
-
-${E.gift} <b>کد پرومو</b>
-   پاداش را به اشتراک بگذار
-━━━━━━━━━━━━━━━━━━━━
-
-${E.rocket} <b>Open Minex</b> را بزن!`,
-
-  ru: `${E.gem} <b>Добро пожаловать в MINEX</b> ${E.star}
-
-${E.fire} <b>Заработай MN · Вывод Gram</b>
-
-━━━━━━━━━━━━━━━━━━━━
-${E.mine} <b>Дневный майнинг</b>
-   Gram из баланса MN
-
-${E.bolt} <b>Авто-депозит</b>
-   Уникальный memo · мгновенно
-
-${E.money} <b>Вывод</b>
-   Gram на ваш кошелёк
-
-${E.people} <b>Рефералы</b>
-   50 MN + 5% дневного майнинга
-
-${E.gift} <b>Промо-коды</b>
-   Делись наградами с друзьями
-━━━━━━━━━━━━━━━━━━━━
-
-${E.rocket} Нажми <b>Open Minex</b> ниже!`
+const WELCOME_LINES = {
+  en: (name) => [
+    `${E.cool} Welcome to <b>Minex</b>, <b>${name}</b>!`,
+    `${E.coin} Start mining <b>Gram</b> by tapping the coin!`,
+    `${E.friends} Invite friends and earn <b>MN</b> rewards!`,
+    `${E.down} Press the button below to start:`
+  ],
+  ar: (name) => [
+    `${E.cool} مرحباً في <b>Minex</b>، <b>${name}</b>!`,
+    `${E.coin} ابدأ تعدين <b>Gram</b> بالضغط على العملة!`,
+    `${E.friends} ادعُ أصدقاءك واكسب مكافآت <b>MN</b>!`,
+    `${E.down} اضغط الزر بالأسفل للبدء:`
+  ],
+  fa: (name) => [
+    `${E.cool} خوش آمدید به <b>Minex</b>، <b>${name}</b>!`,
+    `${E.coin} با ضربه روی سکه <b>Gram</b> استخراج کن!`,
+    `${E.friends} دوستان را دعوت کن و <b>MN</b> بگیر!`,
+    `${E.down} دکمه پایین را بزن:`
+  ],
+  ru: (name) => [
+    `${E.cool} Добро пожаловать в <b>Minex</b>, <b>${name}</b>!`,
+    `${E.coin} Нажми на монету и майни <b>Gram</b>!`,
+    `${E.friends} Зови друзей и получай <b>MN</b>!`,
+    `${E.down} Нажми кнопку ниже:`
+  ]
 };
 
-function getWelcomeMessage(lang = 'en') {
-  return WELCOME[lang] || WELCOME.en;
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function getWelcomeMessage(lang = 'en', firstName = 'Friend') {
+  const name = escapeHtml(firstName || 'Friend');
+  const lines = WELCOME_LINES[lang]?.(name) || WELCOME_LINES.en(name);
+  return lines.join('\n\n');
+}
+
+function buildStartMarkup(webAppUrl) {
+  const newsUrl = process.env.NEWS_CHANNEL_URL || 'https://t.me/Minexnbot';
+  const rows = [
+    [{
+      text: 'Open Minex',
+      web_app: { url: webAppUrl },
+      style: 'success',
+      icon_custom_emoji_id: ICON_EMOJI_ID
+    }]
+  ];
+
+  if (newsUrl) {
+    rows.push([{
+      text: 'Minex News',
+      url: newsUrl,
+      style: 'primary',
+      icon_custom_emoji_id: ICON_EMOJI_ID
+    }]);
+  }
+
+  return { reply_markup: { inline_keyboard: rows } };
 }
 
 export async function handleStart(chatId, userId, username, firstName, startParam) {
@@ -188,19 +151,26 @@ export async function handleStart(chatId, userId, username, firstName, startPara
   const lang = user?.language || 'en';
 
   const webAppUrl = process.env.WEBAPP_URL;
-  const markup = {
-    reply_markup: {
-      inline_keyboard: [
-        [{ text: '⛏️ Open Minex', web_app: { url: webAppUrl } }]
-      ]
-    }
-  };
+  const markup = buildStartMarkup(webAppUrl);
 
   try {
-    await sendMessage(chatId, getWelcomeMessage(lang), markup);
+    await sendMessage(chatId, getWelcomeMessage(lang, firstName), markup);
   } catch (e) {
     console.error('Welcome message failed, sending fallback:', e.message);
-    await sendMessage(chatId, `${E.gem} <b>Welcome to MINEX</b>\n\nTap Open Minex to start earning MN!`, markup);
+    try {
+      await sendMessage(
+        chatId,
+        `${E.cool} <b>Welcome to Minex!</b>\n\n${E.down} Tap the button below:`,
+        markup
+      );
+    } catch (e2) {
+      console.error('Fallback welcome failed:', e2.message);
+      await tg('sendMessage', {
+        chat_id: chatId,
+        text: 'Welcome to Minex! Open the app from the menu button.',
+        reply_markup: markup.reply_markup
+      });
+    }
   }
 }
 
