@@ -65,42 +65,49 @@ export async function answerCallback(callbackId, text = '') {
   return tg('answerCallbackQuery', { callback_query_id: callbackId, text });
 }
 
-/** Verified custom emoji id (works with this bot) */
-const ICON_EMOJI_ID = '5368324170671202286';
-
-const E = {
-  cool: '😎',
-  coin: '🪙',
-  friends: '👥',
-  down: '👇',
-  news: '📢',
-  check: '✅'
+/**
+ * Premium animated emojis from HandEmoji sticker set (verified for this bot).
+ * @see https://core.telegram.org/bots/api#html-style
+ */
+const PE = {
+  welcome: { id: '5413807449134079799', fb: '🤓' },
+  mine: { id: '5377548235709619284', fb: '🤑' },
+  friends: { id: '5463090760041634232', fb: '🤝' },
+  down: { id: '5420363154070707696', fb: '👆' },
+  app: { id: '5368324170671202286', fb: '👍' },
+  news: { id: '5255907722435501318', fb: '📈' },
+  check: { id: '5381888390356541373', fb: '👏' }
 };
+
+function pe(key) {
+  const e = PE[key];
+  return `<tg-emoji emoji-id="${e.id}">${e.fb}</tg-emoji>`;
+}
 
 const WELCOME_LINES = {
   en: (name) => [
-    `${E.cool} Welcome to <b>Minex</b>, <b>${name}</b>!`,
-    `${E.coin} Start mining <b>Gram</b> by tapping the coin!`,
-    `${E.friends} Invite friends and earn <b>MN</b> rewards!`,
-    `${E.down} Press the button below to start:`
+    `${pe('welcome')} Welcome to <b>Minex</b>, <b>${name}</b>!`,
+    `${pe('mine')} Start mining <b>Gram</b> by tapping the coin!`,
+    `${pe('friends')} Invite friends and earn <b>MN</b> rewards!`,
+    `${pe('down')} Press the button below to start:`
   ],
   ar: (name) => [
-    `${E.cool} مرحباً في <b>Minex</b>، <b>${name}</b>!`,
-    `${E.coin} ابدأ تعدين <b>Gram</b> بالضغط على العملة!`,
-    `${E.friends} ادعُ أصدقاءك واكسب مكافآت <b>MN</b>!`,
-    `${E.down} اضغط الزر بالأسفل للبدء:`
+    `${pe('welcome')} مرحباً في <b>Minex</b>، <b>${name}</b>!`,
+    `${pe('mine')} ابدأ تعدين <b>Gram</b> بالضغط على العملة!`,
+    `${pe('friends')} ادعُ أصدقاءك واكسب مكافآت <b>MN</b>!`,
+    `${pe('down')} اضغط الزر بالأسفل للبدء:`
   ],
   fa: (name) => [
-    `${E.cool} خوش آمدید به <b>Minex</b>، <b>${name}</b>!`,
-    `${E.coin} با ضربه روی سکه <b>Gram</b> استخراج کن!`,
-    `${E.friends} دوستان را دعوت کن و <b>MN</b> بگیر!`,
-    `${E.down} دکمه پایین را بزن:`
+    `${pe('welcome')} خوش آمدید به <b>Minex</b>، <b>${name}</b>!`,
+    `${pe('mine')} با ضربه روی سکه <b>Gram</b> استخراج کن!`,
+    `${pe('friends')} دوستان را دعوت کن و <b>MN</b> بگیر!`,
+    `${pe('down')} دکمه پایین را بزن:`
   ],
   ru: (name) => [
-    `${E.cool} Добро пожаловать в <b>Minex</b>, <b>${name}</b>!`,
-    `${E.coin} Нажми на монету и майни <b>Gram</b>!`,
-    `${E.friends} Зови друзей и получай <b>MN</b>!`,
-    `${E.down} Нажми кнопку ниже:`
+    `${pe('welcome')} Добро пожаловать в <b>Minex</b>, <b>${name}</b>!`,
+    `${pe('mine')} Нажми на монету и майни <b>Gram</b>!`,
+    `${pe('friends')} Зови друзей и получай <b>MN</b>!`,
+    `${pe('down')} Нажми кнопку ниже:`
   ]
 };
 
@@ -118,24 +125,21 @@ function getWelcomeMessage(lang = 'en', firstName = 'Friend') {
 }
 
 function buildStartMarkup(webAppUrl) {
-  const newsUrl = process.env.NEWS_CHANNEL_URL || 'https://t.me/Minexnbot';
+  const newsUrl = process.env.NEWS_CHANNEL_URL || 'https://t.me/Minexaa';
   const rows = [
     [{
       text: 'Open Minex',
       web_app: { url: webAppUrl },
       style: 'success',
-      icon_custom_emoji_id: ICON_EMOJI_ID
-    }]
-  ];
-
-  if (newsUrl) {
-    rows.push([{
+      icon_custom_emoji_id: PE.app.id
+    }],
+    [{
       text: 'Minex News',
       url: newsUrl,
       style: 'primary',
-      icon_custom_emoji_id: ICON_EMOJI_ID
-    }]);
-  }
+      icon_custom_emoji_id: PE.news.id
+    }]
+  ];
 
   return { reply_markup: { inline_keyboard: rows } };
 }
@@ -160,7 +164,7 @@ export async function handleStart(chatId, userId, username, firstName, startPara
     try {
       await sendMessage(
         chatId,
-        `${E.cool} <b>Welcome to Minex!</b>\n\n${E.down} Tap the button below:`,
+        `${pe('welcome')} <b>Welcome to Minex!</b>\n\n${pe('down')} Tap the button below:`,
         markup
       );
     } catch (e2) {
@@ -200,13 +204,13 @@ export async function initBot(webAppUrl) {
 
 export async function notifyDeposit(userId, amountTon, amountMn) {
   await sendMessage(userId,
-    `${E.check} <b>Deposit Received!</b>\n\n${amountTon} TON → <b>${amountMn} MN</b> credited instantly.`
+    `${pe('check')} <b>Deposit Received!</b>\n\n${amountTon} TON → <b>${amountMn} MN</b> credited instantly.`
   );
 }
 
 export async function notifyWithdraw(userId, amount, success, error) {
   if (success) {
-    await sendMessage(userId, `${E.check} <b>Withdrawal Sent!</b>\n\n<b>${amount} Gram</b> sent to your wallet.`);
+    await sendMessage(userId, `${pe('check')} <b>Withdrawal Sent!</b>\n\n<b>${amount} Gram</b> sent to your wallet.`);
   } else {
     await sendMessage(userId, `❌ Withdrawal failed: ${error}. Balance refunded.`);
   }
