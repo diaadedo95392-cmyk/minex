@@ -61,7 +61,8 @@ const dict = {
     promoMinHint: 'Min {mn} MN per person · Min {uses} people',
     promoMinMnError: 'Minimum {mn} MN per person', promoMinUsesError: 'Minimum {uses} people',
     adNotCompleted: 'Watch the full ad to get your reward',
-    adLoadError: 'Could not load ad. Try again later.'
+    adLoadError: 'Could not load ad. Try again later.',
+    adBlockInactive: 'Ads block is not active yet — activate it on Adsgram partner dashboard or wait for moderation'
   },
   ar: {
     logoSub: 'اكسب MN · اسحب Gram',
@@ -118,7 +119,8 @@ const dict = {
     promoMinHint: 'أقل {mn} MN لكل شخص · أقل {uses} أشخاص',
     promoMinMnError: 'الحد الأدنى {mn} MN لكل شخص', promoMinUsesError: 'الحد الأدنى {uses} أشخاص',
     adNotCompleted: 'شاهد الإعلان كاملاً لتحصل على المكافأة',
-    adLoadError: 'تعذّر تحميل الإعلان. حاول مرة أخرى.'
+    adLoadError: 'تعذّر تحميل الإعلان. حاول مرة أخرى.',
+    adBlockInactive: 'بلوك الإعلان غير مفعّل — فعّله من لوحة Adsgram أو انتظر الموافقة'
   },
   fa: {
     logoSub: 'MN بساز · Gram برداشت',
@@ -175,7 +177,8 @@ const dict = {
     promoMinHint: 'حداقل {mn} MN برای هر نفر · حداقل {uses} نفر',
     promoMinMnError: 'حداقل {mn} MN برای هر نفر', promoMinUsesError: 'حداقل {uses} نفر',
     adNotCompleted: 'برای پاداش، تبلیغ را کامل ببینید',
-    adLoadError: 'بارگذاری تبلیغ ناموفق بود. دوباره تلاش کنید.'
+    adLoadError: 'بارگذاری تبلیغ ناموفق بود. دوباره تلاش کنید.',
+    adBlockInactive: 'بلوک تبلیغ فعال نیست — در پنل Adsgram فعال کنید یا منتظر تأیید بمانید'
   },
   ru: {
     logoSub: 'Заработай MN · Вывод Gram',
@@ -232,7 +235,8 @@ const dict = {
     promoMinHint: 'Мин. {mn} MN на человека · мин. {uses} человек',
     promoMinMnError: 'Минимум {mn} MN на человека', promoMinUsesError: 'Минимум {uses} человек',
     adNotCompleted: 'Посмотрите рекламу до конца, чтобы получить награду',
-    adLoadError: 'Не удалось загрузить рекламу. Попробуйте снова.'
+    adLoadError: 'Не удалось загрузить рекламу. Попробуйте снова.',
+    adBlockInactive: 'Блок рекламы не активен — активируйте в Adsgram или дождитесь модерации'
   }
 };
 

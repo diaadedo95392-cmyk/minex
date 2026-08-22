@@ -1,4 +1,6 @@
 const BLOCK_ID = '44132';
+// Test ads in browser console — remove or set false before production release
+const DEBUG = new URLSearchParams(window.location.search).has('adsgram_debug');
 
 let controller = null;
 
@@ -6,11 +8,20 @@ function getController() {
   if (controller) return controller;
   if (!window.Adsgram) return null;
   try {
-    controller = window.Adsgram.init({ blockId: BLOCK_ID });
+    controller = window.Adsgram.init({
+      blockId: BLOCK_ID,
+      debug: DEBUG,
+      debugBannerType: 'RewardedVideo'
+    });
     return controller;
   } catch {
     return null;
   }
+}
+
+export function isAdBlockInactiveError(result) {
+  const text = String(result?.description || result?.message || '');
+  return /not active/i.test(text);
 }
 
 /**

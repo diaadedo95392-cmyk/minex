@@ -1,6 +1,6 @@
 import { TonConnectUI } from '@tonconnect/ui';
 import { t, LANGS, isRtl } from './i18n.js';
-import { showRewardAd } from './adsgram.js';
+import { showRewardAd, isAdBlockInactiveError } from './adsgram.js';
 
 const tg = window.Telegram?.WebApp;
 
@@ -630,7 +630,8 @@ async function requireRewardAd() {
     await showRewardAd();
     return true;
   } catch (result) {
-    if (result?.error) toast(tr('adLoadError'));
+    if (isAdBlockInactiveError(result)) toast(tr('adBlockInactive'));
+    else if (result?.error) toast(tr('adLoadError'));
     else toast(tr('adNotCompleted'));
     return false;
   }
