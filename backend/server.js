@@ -25,6 +25,7 @@ import {
   completeWithdraw,
   failWithdraw,
   getPendingWithdrawals,
+  getWithdrawal,
   getStats,
   getChannels,
   addChannel,
@@ -66,16 +67,15 @@ import {
 import {
   initTon,
   getWalletBalance,
-  sendTon,
-  wallet,
-  formatTonError,
-  ensureTonReady
+  wallet
 } from './ton.js';
 import {
   initBot,
   processUpdate,
   notifyDeposit,
   notifyWithdraw,
+  notifyWithdrawPending,
+  notifyAdminWithdrawRequest,
   broadcast,
   checkChannelMembership,
   normalizeWebAppUrl
@@ -376,20 +376,23 @@ app.post('/api/withdraw', withdrawLimiter, requireAuthActive, async (req, res) =
   const result = requestWithdraw(req.telegramId, amount);
   if (result.error) return res.status(400).json(result);
 
+  const user = getUser(req.telegramId);
   try {
-    const ready = await ensureTonReady();
-    if (!ready) throw new Error('Wallet not initialized');
-    await sendTon(result.wallet, result.amount, '@Minexnbot');
-    completeWithdraw(result.id, 'auto', 'completed');
-    await notifyWithdraw(req.telegramId, result.amount, true);
-    const user = getUser(req.telegramId);
-    res.json({ success: true, user: sanitizeUser(user) });
+    await notifyWithdrawPending(req.telegramId, result.amount);
+    await notifyAdminWithdrawRequest({
+      userId: req.telegramId,
+      username: user?.username,
+      firstName: user?.first_name,
+      amount: result.amount,
+      wallet: result.wallet,
+      requestId: result.id
+    });
   } catch (e) {
-    failWithdraw(result.id);
-    const tonErr = formatTonError(e);
-    await notifyWithdraw(req.telegramId, result.amount, false, tonErr);
-    res.status(500).json({ error: tonErr });
+    console.error('Withdraw notify error:', e.message);
   }
+
+  const updated = getUser(req.telegramId);
+  res.json({ success: true, pending: true, user: sanitizeUser(updated) });
 });
 
 app.get('/api/referrals', requireAuthActive, (req, res) => {
@@ -565,6 +568,33 @@ app.get('/api/admin/deposits', requireAdmin, (req, res) => {
 
 app.get('/api/admin/withdrawals', requireAdmin, (req, res) => {
   res.json({ withdrawals: getAllWithdrawals() });
+});
+
+app.post('/api/admin/withdrawals/:id/complete', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const w = getWithdrawal(id);
+  if (!w || w.status !== 'pending') return res.status(400).json({ error: 'Invalid or already processed' });
+  const txHash = String(req.body?.txHash || 'manual').trim() || 'manual';
+  completeWithdraw(id, txHash, 'completed');
+  try {
+    await notifyWithdraw(w.user_id, w.amount_gram, true);
+  } catch (e) {
+    console.error('Withdraw complete notify error:', e.message);
+  }
+  res.json({ ok: true, withdrawals: getAllWithdrawals() });
+});
+
+app.post('/api/admin/withdrawals/:id/reject', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const w = getWithdrawal(id);
+  if (!w || w.status !== 'pending') return res.status(400).json({ error: 'Invalid or already processed' });
+  failWithdraw(id);
+  try {
+    await notifyWithdraw(w.user_id, w.amount_gram, false, 'Rejected — balance refunded');
+  } catch (e) {
+    console.error('Withdraw reject notify error:', e.message);
+  }
+  res.json({ ok: true, withdrawals: getAllWithdrawals() });
 });
 
 app.get('/api/admin/users', requireAdmin, (req, res) => {

@@ -436,6 +436,10 @@ function getPendingWithdrawals() {
   return db.prepare('SELECT * FROM withdrawals WHERE status = ? ORDER BY created_at').all('pending');
 }
 
+function getWithdrawal(id) {
+  return db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(Number(id));
+}
+
 function getStats() {
   const users = db.prepare('SELECT COUNT(*) as c FROM users').get().c;
   const totalMn = db.prepare('SELECT COALESCE(SUM(mn_balance),0) as s FROM users').get().s;
@@ -610,6 +614,7 @@ export {
   completeWithdraw,
   failWithdraw,
   getPendingWithdrawals,
+  getWithdrawal,
   getStats,
   getChannels,
   addChannel,

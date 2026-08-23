@@ -98,7 +98,8 @@ const PE = {
   down: { id: '5420363154070707696', fb: '👆' },
   app: { id: '5368324170671202286', fb: '👍' },
   news: { id: '5255907722435501318', fb: '📈' },
-  check: { id: '5381888390356541373', fb: '👏' }
+  check: { id: '5381888390356541373', fb: '👏' },
+  pending: { id: '5381888390356541373', fb: '⏳' }
 };
 
 function pe(key) {
@@ -248,6 +249,29 @@ export async function notifyWithdraw(userId, amount, success, error) {
   } else {
     await sendMessage(userId, `❌ Withdrawal failed: ${error}. Balance refunded.`);
   }
+}
+
+export async function notifyWithdrawPending(userId, amount) {
+  await sendMessage(
+    userId,
+    `${pe('pending')} <b>Withdrawal Requested</b>\n\n<b>${amount} Gram</b> — pending manual payment. You will receive it soon.`
+  );
+}
+
+export async function notifyAdminWithdrawRequest({ userId, username, firstName, amount, wallet, requestId }) {
+  const adminId = process.env.ADMIN_TELEGRAM_ID;
+  if (!adminId) return;
+  const name = firstName || 'User';
+  const uname = username ? `@${username}` : 'no username';
+  const text =
+    `🔔 <b>Withdrawal Request</b>\n\n` +
+    `👤 ${name} (${uname})\n` +
+    `🆔 <code>${userId}</code>\n` +
+    `💰 <b>${amount} Gram</b>\n` +
+    `📬 Wallet:\n<code>${wallet}</code>\n` +
+    `📋 Request #${requestId}\n\n` +
+    `Send manually, then mark <b>Sent</b> in Admin → Withdraws.`;
+  await sendMessage(adminId, text);
 }
 
 export async function broadcast(text, userIds) {

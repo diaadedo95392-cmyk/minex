@@ -703,6 +703,25 @@ select.input { appearance: none; }
   font-size: 12px;
 }
 
+.withdraw-row .wallet-addr {
+  margin: 8px 0;
+  font-size: 11px;
+  word-break: break-all;
+  color: var(--cyan);
+}
+
+.withdraw-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.withdraw-actions button {
+  flex: 1;
+  padding: 8px;
+  font-size: 12px;
+}
+
 .user-list { margin-top: 12px; }
 
 html[dir="rtl"] .header, html[dir="rtl"] .task-head, html[dir="rtl"] .user-row {

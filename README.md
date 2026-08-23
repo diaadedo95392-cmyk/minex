@@ -6,7 +6,7 @@ Telegram Mini App — deposit MN, mine daily Gram, withdraw to TON wallet.
 
 - **Daily Mining** — earn Gram based on MN balance
 - **Auto Deposit** — unique memo per user, blockchain monitoring
-- **Auto Withdraw** — Gram sent to connected wallet
+- **Auto Withdraw** — Gram sent manually by admin (Telegram alert with wallet + amount)
 - **Referrals** — signup bonus + % of referral daily mining
 - **Promo Codes** — admin & user-created codes
 - **Tasks** — complete tasks for rewards

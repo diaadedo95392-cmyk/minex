@@ -678,7 +678,7 @@ window.doWithdraw = async () => {
   try {
     const data = await api('/withdraw', { method: 'POST', body: JSON.stringify({ amount: Number(amt) }) });
     state.user = data.user;
-    toast(tr('withdrawalSent'));
+    toast(tr('withdrawalPending'));
     render();
   } catch (e) { toast(e.message); }
 };
@@ -893,7 +893,16 @@ function renderAdminTab() {
       `).join('') || '<div class="empty">No deposits</div>';
     case 'withdraws':
       return (d.withdrawals || []).map(w => `
-        <div class="glass dep-row">${w.user_id} · ${fmt(w.amount_gram,4)} G · ${w.status}</div>
+        <div class="glass dep-row withdraw-row">
+          <div><b>#${w.id}</b> · <code>${w.user_id}</code> · <b>${fmt(w.amount_gram, 4)} Gram</b> · ${w.status}</div>
+          <div class="mono wallet-addr">${w.wallet || '—'}</div>
+          ${w.status === 'pending' ? `
+            <div class="withdraw-actions">
+              <button class="btn-primary" onclick="window.completeWithdraw(${w.id})">✓ ${tr('markSent')}</button>
+              <button class="btn-secondary" onclick="window.rejectWithdraw(${w.id})">✗ ${tr('reject')}</button>
+            </div>
+          ` : ''}
+        </div>
       `).join('') || '<div class="empty">No withdrawals</div>';
     case 'channels':
       return `
@@ -1067,6 +1076,18 @@ window.saveSettings = async () => {
   });
   await refreshUser();
   toast('Saved!');
+};
+
+window.completeWithdraw = async (id) => {
+  await api(`/admin/withdrawals/${id}/complete`, { method: 'POST', body: '{}' });
+  toast(tr('markSent'));
+  await window.setAdminTab('withdraws');
+};
+
+window.rejectWithdraw = async (id) => {
+  await api(`/admin/withdrawals/${id}/reject`, { method: 'POST', body: '{}' });
+  toast(tr('reject'));
+  await window.setAdminTab('withdraws');
 };
 
 window.toggleAdsgram = async () => {
