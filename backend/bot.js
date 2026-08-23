@@ -136,13 +136,13 @@ function pe(key) {
 const WELCOME_LINES = {
   en: (name) => [
     `${pe('welcome')} Welcome to <b>Minex</b>, <b>${name}</b>!`,
-    `${pe('mine')} 1) Press <b>Start Mining</b> 2) Then <b>Collect Reward</b>!`,
+    `${pe('mine')} 1) <b>Start Mining</b> 2) After <b>24 hours</b> press <b>Collect Reward</b>!`,
     `${pe('friends')} Invite friends and earn <b>MN</b> rewards!`,
     `${pe('down')} Press the button below to start:`
   ],
   ar: (name) => [
     `${pe('welcome')} مرحباً في <b>Minex</b>، <b>${name}</b>!`,
-    `${pe('mine')} 1) اضغط <b>ابدأ التعدين</b> 2) بعد ثواني اضغط <b>اجمع المكافأة</b>!`,
+    `${pe('mine')} 1) <b>ابدأ التعدين</b> 2) بعد <b>24 ساعة</b> اضغط <b>اجمع المكافأة</b>!`,
     `${pe('friends')} ادعُ أصدقاءك واكسب مكافآت <b>MN</b>!`,
     `${pe('down')} اضغط الزر بالأسفل للبدء:`
   ],

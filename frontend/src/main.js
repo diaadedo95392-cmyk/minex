@@ -344,7 +344,8 @@ function renderMine() {
   const noBalance = u.mnBalance <= 0;
   const miningActive = !noBalance && !onCooldown && mineStarted > lastMine;
   const canStart = !noBalance && !onCooldown && !miningActive;
-  const canCollect = miningActive && (now - mineStarted >= 3);
+  const collectAt = mineStarted + 86400;
+  const canCollect = miningActive && now >= collectAt;
   const perThousand = state.settings.dailyMinePerMn || 1000;
   const rate = state.settings.dailyMineRate;
 
@@ -366,7 +367,7 @@ function renderMine() {
         </button>
         <p class="mine-hint">${tr('mineHintCollect')}</p>`
       : `<button class="btn-claim disabled" disabled>
-          ⛏️ ${tr('miningActive')}
+          ⏳ ${tr('nextClaim')} ${timeLeft(collectAt)}
         </button>
         <p class="mine-hint">${tr('mineHintMining')}</p>`;
   } else {
@@ -716,9 +717,6 @@ window.startMine = async () => {
     state.user = data.user;
     toast(tr('miningStarted'));
     render();
-    if (state.user.mineStartedAt && (state.user.mineStartedAt > (state.user.lastMineAt || 0))) {
-      setTimeout(() => render(), 3500);
-    }
   } catch (e) {
     if (e.message?.toLowerCase().includes('task')) window.goToTasks();
     else toast(e.message);

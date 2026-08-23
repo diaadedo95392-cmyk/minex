@@ -376,6 +376,10 @@ function sanitizeUser(u) {
     depositMemo: u.deposit_memo,
     lastMineAt: u.last_mine_at,
     mineStartedAt: u.mine_started_at || 0,
+    nextCollectAt:
+      (u.mine_started_at || 0) > (u.last_mine_at || 0)
+        ? (u.mine_started_at || 0) + 86400
+        : 0,
     referrerId: u.referrer_id,
     language: u.language || 'en',
     banned: u.banned === 1,

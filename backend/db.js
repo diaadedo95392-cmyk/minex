@@ -280,6 +280,8 @@ function getAvailableTaskCount(userId) {
   return row?.c || 0;
 }
 
+const MINE_COLLECT_SECONDS = 86400; // collect reward 24h after starting mining
+
 function startMining(telegramId) {
   const user = getUser(telegramId);
   if (!user) return { error: 'User not found' };
@@ -302,14 +304,12 @@ function startMining(telegramId) {
   }
 
   if (started > last) {
-    return { mineStartedAt: started, alreadyMining: true };
+    return { mineStartedAt: started, alreadyMining: true, nextCollect: started + MINE_COLLECT_SECONDS };
   }
 
   db.prepare('UPDATE users SET mine_started_at = ? WHERE telegram_id = ?').run(now, String(telegramId));
-  return { mineStartedAt: now };
+  return { mineStartedAt: now, nextCollect: now + MINE_COLLECT_SECONDS };
 }
-
-const MIN_MINING_SECONDS = 3;
 
 function claimDailyMine(telegramId) {
   return db.transaction(() => {
@@ -337,11 +337,12 @@ function claimDailyMine(telegramId) {
       return { error: 'Start mining first', code: 'not_started' };
     }
 
-    if (now - started < MIN_MINING_SECONDS) {
+    if (now - started < MINE_COLLECT_SECONDS) {
       return {
-        error: 'Mining in progress — wait a moment then collect',
+        error: 'Collect after 24 hours of mining',
         code: 'mining',
-        secondsLeft: MIN_MINING_SECONDS - (now - started)
+        nextCollect: started + MINE_COLLECT_SECONDS,
+        secondsLeft: MINE_COLLECT_SECONDS - (now - started)
       };
     }
 
