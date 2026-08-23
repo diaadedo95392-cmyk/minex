@@ -64,6 +64,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 | `REFERRAL_PERCENT` | `5` |
 | `DAILY_MINE_GRAM_PER_1000_MN` | `0.04` |
 | `NEWS_CHANNEL_URL` | `https://t.me/Minexaa` |
+| `WITHDRAW_NOTIFY_CHANNEL` | `minexpaymint` — bot posts withdrawal done message when admin approves |
 | `BLOB_READ_WRITE_TOKEN` | **Required for persistence** — auto-added when you create/connect a Blob store. On Vercel you can also use **Connect to Project** (`BLOB_STORE_ID` + OIDC). Check `/api/health` → `cloud.backed` must be `true`. |
 | `BOT_USERNAME` | `Minexnbot` (optional, for referral link validation) |
 

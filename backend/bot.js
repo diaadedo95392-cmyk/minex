@@ -287,6 +287,29 @@ export async function notifyWithdraw(userId, amount, success, error) {
   }
 }
 
+function withdrawNotifyChannelId() {
+  const raw = String(process.env.WITHDRAW_NOTIFY_CHANNEL || 'minexpaymint').trim();
+  if (!raw) return null;
+  if (raw.startsWith('@') || /^-?\d+$/.test(raw)) return raw;
+  return `@${raw}`;
+}
+
+export async function notifyWithdrawChannel({ userId, username, firstName, amount, wallet, requestId }) {
+  const chatId = withdrawNotifyChannelId();
+  if (!chatId) return;
+  const name = firstName || 'User';
+  const uname = username ? `@${username}` : 'no username';
+  const text =
+    `💸 <b>تم سحب من مستخدم</b>\n\n` +
+    `👤 ${name} (${uname})\n` +
+    `🆔 <code>${userId}</code>\n` +
+    `💰 <b>المبلغ:</b> ${amount} Gram\n` +
+    `📬 <b>عنوان السحب:</b>\n<code>${wallet}</code>\n` +
+    `📋 طلب #${requestId}\n\n` +
+    `done ${pe('check')}`;
+  await sendMessage(chatId, text);
+}
+
 export async function notifyWithdrawPending(userId, amount) {
   await sendMessage(
     userId,

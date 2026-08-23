@@ -82,6 +82,7 @@ import {
   notifyDeposit,
   notifyWithdraw,
   notifyWithdrawPending,
+  notifyWithdrawChannel,
   notifyAdminWithdrawRequest,
   broadcast,
   checkChannelMembership,
@@ -687,8 +688,17 @@ app.post('/api/admin/withdrawals/:id/complete', requireAdmin, async (req, res) =
   if (!w || w.status !== 'pending') return res.status(400).json({ error: 'Invalid or already processed' });
   const txHash = String(req.body?.txHash || 'manual').trim() || 'manual';
   completeWithdraw(id, txHash, 'completed');
+  const user = getUser(w.user_id);
   try {
     await notifyWithdraw(w.user_id, w.amount_gram, true);
+    await notifyWithdrawChannel({
+      userId: w.user_id,
+      username: user?.username,
+      firstName: user?.first_name,
+      amount: w.amount_gram,
+      wallet: w.wallet,
+      requestId: id
+    });
   } catch (e) {
     console.error('Withdraw complete notify error:', e.message);
   }
