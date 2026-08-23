@@ -1,6 +1,7 @@
 const BLOCK_ID = '44132';
-// Test ads in browser console — remove or set false before production release
-const DEBUG = new URLSearchParams(window.location.search).has('adsgram_debug');
+// Temporary: test ads with debug banners, or skip ads with ?skip_ad=1 in URL
+const DEBUG = true;
+const SKIP_AD = new URLSearchParams(window.location.search).has('skip_ad');
 
 let controller = null;
 
@@ -29,6 +30,9 @@ export function isAdBlockInactiveError(result) {
  * Rejects on skip, error, or missing SDK.
  */
 export function showRewardAd() {
+  if (SKIP_AD) {
+    return Promise.resolve({ done: true, description: 'skip_ad bypass' });
+  }
   const ad = getController();
   if (!ad) {
     return Promise.reject({
