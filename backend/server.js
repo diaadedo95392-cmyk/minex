@@ -304,7 +304,7 @@ function getPublicSettings() {
     minWithdrawGram: cfg('min_withdraw_gram', 'MIN_WITHDRAW_GRAM', 0.001),
     dailyMineRate: cfg('daily_mine_rate', 'DAILY_MINE_GRAM_PER_1000_MN', 0.04),
     dailyMinePerMn: 1000,
-    referralBonus: cfg('referral_bonus_mn', 'REFERRAL_BONUS_MN', 50),
+    referralBonus: cfg('referral_bonus_mn', 'REFERRAL_BONUS_MN', 5),
     referralPercent: cfg('referral_percent', 'REFERRAL_PERCENT', 5),
     minPromoMn: MIN_USER_PROMO_MN,
     minPromoUses: MIN_USER_PROMO_USES,

@@ -55,7 +55,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 | `TON_RPC` | `https://toncenter.com/api/v2/jsonRPC` |
 | `DEPOSIT_RATE_MN` | `1000` |
 | `MIN_WITHDRAW_GRAM` | `0.001` |
-| `REFERRAL_BONUS_MN` | `50` |
+| `REFERRAL_BONUS_MN` | `5` |
 | `REFERRAL_PERCENT` | `5` |
 | `DAILY_MINE_GRAM_PER_1000_MN` | `0.04` |
 | `NEWS_CHANNEL_URL` | `https://t.me/Minexaa` |

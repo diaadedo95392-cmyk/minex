@@ -150,7 +150,7 @@ function getOrCreateUser(telegramId, data = {}) {
     user = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(String(telegramId));
 
     if (referrerId) {
-      const bonus = Number(process.env.REFERRAL_BONUS_MN || 50);
+      const bonus = Number(process.env.REFERRAL_BONUS_MN || 5);
       logReferralEarning(referrerId, String(telegramId), bonus, 0, 'signup');
     }
   } else if (data.username || data.first_name) {
