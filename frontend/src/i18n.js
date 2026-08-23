@@ -62,7 +62,17 @@ const dict = {
     promoMinMnError: 'Minimum {mn} MN per person', promoMinUsesError: 'Minimum {uses} people',
     adNotCompleted: 'Watch the full ad to get your reward',
     adLoadError: 'Could not load ad. Try again later.',
-    adBlockInactive: 'Ads block is not active yet — activate it on Adsgram partner dashboard or wait for moderation'
+    adBlockInactive: 'Ads block is not active yet — activate it on Adsgram partner dashboard or wait for moderation',
+    adsgram: 'Adsgram',
+    adsgramTitle: 'Adsgram Ads',
+    adsgramBlockId: 'Block ID',
+    adsgramStatusOn: 'Ads ON — mining & tasks require watching ad',
+    adsgramStatusOff: 'Ads OFF — rewards without ads',
+    adsgramHint: 'Toggle while debugging. When OFF, users get mining and task rewards without ads.',
+    adsgramEnable: 'Enable Ads',
+    adsgramDisable: 'Disable Ads',
+    adsgramEnabledToast: 'Adsgram ads enabled',
+    adsgramDisabledToast: 'Adsgram ads disabled — rewards work without ads'
   },
   ar: {
     logoSub: 'اكسب MN · اسحب Gram',
@@ -120,7 +130,17 @@ const dict = {
     promoMinMnError: 'الحد الأدنى {mn} MN لكل شخص', promoMinUsesError: 'الحد الأدنى {uses} أشخاص',
     adNotCompleted: 'شاهد الإعلان كاملاً لتحصل على المكافأة',
     adLoadError: 'تعذّر تحميل الإعلان. حاول مرة أخرى.',
-    adBlockInactive: 'بلوك الإعلان غير مفعّل — فعّله من لوحة Adsgram أو انتظر الموافقة'
+    adBlockInactive: 'بلوك الإعلان غير مفعّل — فعّله من لوحة Adsgram أو انتظر الموافقة',
+    adsgram: 'Adsgram',
+    adsgramTitle: 'إعلانات Adsgram',
+    adsgramBlockId: 'Block ID',
+    adsgramStatusOn: 'الإعلانات مفعّلة — التعدين والمهام تحتاج مشاهدة إعلان',
+    adsgramStatusOff: 'الإعلانات متوقفة — المكافآت بدون إعلان',
+    adsgramHint: 'اقفل/افتح أثناء التجربة. عند الإيقاف، المكافآت تُمنح بدون إعلان.',
+    adsgramEnable: 'تفعيل الإعلانات',
+    adsgramDisable: 'إيقاف الإعلانات',
+    adsgramEnabledToast: 'تم تفعيل إعلانات Adsgram',
+    adsgramDisabledToast: 'تم إيقاف الإعلانات — المكافآت بدون إعلان'
   },
   fa: {
     logoSub: 'MN بساز · Gram برداشت',
@@ -178,7 +198,17 @@ const dict = {
     promoMinMnError: 'حداقل {mn} MN برای هر نفر', promoMinUsesError: 'حداقل {uses} نفر',
     adNotCompleted: 'برای پاداش، تبلیغ را کامل ببینید',
     adLoadError: 'بارگذاری تبلیغ ناموفق بود. دوباره تلاش کنید.',
-    adBlockInactive: 'بلوک تبلیغ فعال نیست — در پنل Adsgram فعال کنید یا منتظر تأیید بمانید'
+    adBlockInactive: 'بلوک تبلیغ فعال نیست — در پنل Adsgram فعال کنید یا منتظر تأیید بمانید',
+    adsgram: 'Adsgram',
+    adsgramTitle: 'تبلیغات Adsgram',
+    adsgramBlockId: 'Block ID',
+    adsgramStatusOn: 'تبلیغ فعال — ماینینگ و تسک نیاز به تماشای تبلیغ',
+    adsgramStatusOff: 'تبلیغ غیرفعال — پاداش بدون تبلیغ',
+    adsgramHint: 'برای تست خاموش/روشن کنید. وقتی خاموش است، پاداش بدون تبلیغ است.',
+    adsgramEnable: 'فعال‌سازی تبلیغ',
+    adsgramDisable: 'غیرفعال‌سازی تبلیغ',
+    adsgramEnabledToast: 'تبلیغ Adsgram فعال شد',
+    adsgramDisabledToast: 'تبلیغ غیرفعال — پاداش بدون تبلیغ'
   },
   ru: {
     logoSub: 'Заработай MN · Вывод Gram',
@@ -236,7 +266,17 @@ const dict = {
     promoMinMnError: 'Минимум {mn} MN на человека', promoMinUsesError: 'Минимум {uses} человек',
     adNotCompleted: 'Посмотрите рекламу до конца, чтобы получить награду',
     adLoadError: 'Не удалось загрузить рекламу. Попробуйте снова.',
-    adBlockInactive: 'Блок рекламы не активен — активируйте в Adsgram или дождитесь модерации'
+    adBlockInactive: 'Блок рекламы не активен — активируйте в Adsgram или дождитесь модерации',
+    adsgram: 'Adsgram',
+    adsgramTitle: 'Реклама Adsgram',
+    adsgramBlockId: 'Block ID',
+    adsgramStatusOn: 'Реклама ВКЛ — майнинг и задачи требуют просмотра',
+    adsgramStatusOff: 'Реклама ВЫКЛ — награды без рекламы',
+    adsgramHint: 'Включите/выключите для теста. При ВЫКЛ награды без рекламы.',
+    adsgramEnable: 'Включить рекламу',
+    adsgramDisable: 'Выключить рекламу',
+    adsgramEnabledToast: 'Реклама Adsgram включена',
+    adsgramDisabledToast: 'Реклама выключена — награды без рекламы'
   }
 };
 

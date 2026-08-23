@@ -152,7 +152,9 @@ function getPublicSettings() {
     referralPercent: Number(process.env.REFERRAL_PERCENT || 5),
     minPromoMn: MIN_USER_PROMO_MN,
     minPromoUses: MIN_USER_PROMO_USES,
-    botUsername: 'Minexnbot'
+    botUsername: 'Minexnbot',
+    adsgramEnabled: getSetting('adsgram_enabled', '0') === '1',
+    adsgramBlockId: '44132'
   };
 }
 
@@ -469,6 +471,14 @@ app.post('/api/admin/settings', (req, res) => {
   if (referralBonus) process.env.REFERRAL_BONUS_MN = String(referralBonus);
   if (referralPercent) process.env.REFERRAL_PERCENT = String(referralPercent);
   res.json({ settings: getPublicSettings() });
+});
+
+app.post('/api/admin/adsgram', (req, res) => {
+  const id = verifyTelegramUser(req);
+  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+  const enabled = Boolean(req.body?.enabled);
+  setSetting('adsgram_enabled', enabled ? '1' : '0');
+  res.json({ settings: getPublicSettings(), adsgramEnabled: enabled });
 });
 
 const frontendDist = join(__dirname, '../frontend/dist');

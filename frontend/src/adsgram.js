@@ -1,6 +1,5 @@
 const BLOCK_ID = '44132';
-// Temporary: test ads with debug banners, or skip ads with ?skip_ad=1 in URL
-const DEBUG = true;
+const DEBUG = new URLSearchParams(window.location.search).has('adsgram_debug');
 const SKIP_AD = new URLSearchParams(window.location.search).has('skip_ad');
 
 let controller = null;

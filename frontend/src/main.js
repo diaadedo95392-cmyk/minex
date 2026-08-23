@@ -626,6 +626,7 @@ window.setWalletSub = (sub) => {
 };
 
 async function requireRewardAd() {
+  if (!state.settings.adsgramEnabled) return true;
   try {
     await showRewardAd();
     return true;
@@ -806,10 +807,11 @@ window.showAdmin = async () => {
 window.closeAdmin = () => render();
 
 function renderAdmin() {
-  const tabs = ['stats','users','promos','tasks','channels','deposits','withdraws','settings'];
+  const tabs = ['stats','users','promos','tasks','channels','deposits','withdraws','settings','adsgram'];
   const labels = {
     stats: tr('stats'), users: tr('users'), promos: tr('promos'), tasks: tr('tasks'),
-    channels: tr('channels'), deposits: tr('deposits'), withdraws: tr('withdraws'), settings: tr('settings')
+    channels: tr('channels'), deposits: tr('deposits'), withdraws: tr('withdraws'), settings: tr('settings'),
+    adsgram: tr('adsgram')
   };
   return `
     <div class="admin-panel">
@@ -954,6 +956,22 @@ function renderAdminTab() {
         <input id="sRefPct" class="input" placeholder="Referral %" value="${state.settings.referralPercent}" />
         <button class="btn-primary" onclick="window.saveSettings()">Save Settings</button>
       `;
+    case 'adsgram':
+      const adsOn = state.settings.adsgramEnabled;
+      return `
+        <div class="glass shine admin-form adsgram-admin">
+          <h4>📺 ${tr('adsgramTitle')}</h4>
+          <p class="hint">${tr('adsgramBlockId')}: <b>${state.settings.adsgramBlockId || '44132'}</b></p>
+          <div class="adsgram-status ${adsOn ? 'on' : 'off'}">
+            <span class="dot"></span>
+            <span>${adsOn ? tr('adsgramStatusOn') : tr('adsgramStatusOff')}</span>
+          </div>
+          <p class="hint">${tr('adsgramHint')}</p>
+          <button class="btn-primary ${adsOn ? 'adsgram-off-btn' : 'adsgram-on-btn'}" onclick="window.toggleAdsgram()">
+            ${adsOn ? `⏸ ${tr('adsgramDisable')}` : `▶ ${tr('adsgramEnable')}`}
+          </button>
+        </div>
+      `;
     default: return '';
   }
 }
@@ -1048,6 +1066,21 @@ window.saveSettings = async () => {
   });
   await refreshUser();
   toast('Saved!');
+};
+
+window.toggleAdsgram = async () => {
+  try {
+    const enabled = !state.settings.adsgramEnabled;
+    const data = await api('/admin/adsgram', {
+      method: 'POST',
+      body: JSON.stringify({ enabled })
+    });
+    state.settings = data.settings;
+    toast(enabled ? tr('adsgramEnabledToast') : tr('adsgramDisabledToast'));
+    document.getElementById('app').innerHTML = renderAdmin();
+  } catch (e) {
+    toast(e.message);
+  }
 };
 
 window.searchUsers = async () => {
