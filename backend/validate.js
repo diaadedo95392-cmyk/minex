@@ -66,30 +66,9 @@ export function extractBotUsernameFromTask(task) {
   return extractTelegramBotUsername(task.chat_id) || extractTelegramBotUsername(task.url);
 }
 
-export function isTaskBotReferralLink(link, taskBotUsername, userId, minexBotUsername = 'Minexnbot') {
-  const pasted = String(link || '').trim();
-  const taskBot = String(taskBotUsername || '').replace(/^@/, '').toLowerCase();
-  if (!pasted || !taskBot) return false;
-
-  const minex = String(minexBotUsername || 'Minexnbot').replace(/^@/, '').toLowerCase();
-  const lower = pasted.toLowerCase();
-
-  const taskBotRe = new RegExp(`(?:t\\.me|telegram\\.me)/${taskBot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:[/?#]|$)`, 'i');
-  if (!taskBotRe.test(lower)) return false;
-
-  if (taskBot !== minex) {
-    const minexRe = new RegExp(`(?:t\\.me|telegram\\.me)/${minex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:[/?#]|$)`, 'i');
-    if (minexRe.test(lower)) return false;
-  }
-
-  const uid = String(userId);
-  if (!uid || !lower.includes(uid)) return false;
-
-  if (!lower.includes('start=') && !lower.includes('startapp=') && !/[?#]/.test(pasted)) {
-    return false;
-  }
-
-  return true;
+export function isPastedTaskLink(link) {
+  const s = String(link || '').trim();
+  return s.length >= 5;
 }
 
 export function buildUserReferralLink(userId, botUsername = 'Minexnbot') {

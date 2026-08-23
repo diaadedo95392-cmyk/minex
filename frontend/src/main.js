@@ -431,13 +431,6 @@ function taskTypeMeta(type) {
   return map[type] || map.link;
 }
 
-function taskBotName(t) {
-  const fromChat = (t.chat_id || '').trim().replace(/^@/, '');
-  if (fromChat && /^[a-z0-9_]+$/i.test(fromChat)) return fromChat;
-  const m = (t.url || '').match(/t\.me\/([a-z0-9_]+)/i);
-  return m ? m[1] : '';
-}
-
 function renderTasks() {
   if (!state.tasks.length) return `<div class="empty glass">${tr('noTasks')}</div>`;
   return state.tasks.map(t => {
@@ -447,7 +440,6 @@ function renderTasks() {
       || ['channel', 'group'].includes(t.type)
       || (t.type === 'bot' && Number(t.verify_referral) === 1);
     const needsRef = t.type === 'bot' && Number(t.verify_referral) === 1 && !done;
-    const refBot = taskBotName(t);
     const safeUrl = (t.url || '').replace(/'/g, "\\'");
     return `
       <div class="task-card glass shine ${done ? 'done' : ''}">
@@ -461,10 +453,10 @@ function renderTasks() {
         ${t.description ? `<p>${escapeHtml(t.description)}</p>` : ''}
         ${needsRef ? `
           <div class="task-ref-box">
-            <p class="hint">${tr('botTaskRefHint', { bot: refBot ? `@${refBot}` : tr('taskBot') })}</p>
+            <p class="hint">${tr('botTaskRefHint')}</p>
             <ol class="task-steps">
               <li>${tr('botTaskStep1')}</li>
-              <li>${tr('botTaskStep2', { bot: refBot ? `@${refBot}` : tr('taskBot') })}</li>
+              <li>${tr('botTaskStep2')}</li>
               <li>${tr('botTaskStep3')}</li>
             </ol>
             <input type="text" id="taskRef-${t.id}" class="input task-ref-input" placeholder="${tr('pasteRefLink')}" />
@@ -1075,7 +1067,7 @@ function renderAdminTab() {
           </label>
           <label id="tVerifyRefWrap" class="checkbox-row" style="display:none">
             <input type="checkbox" id="tVerifyRef" />
-            <span>User pastes THEIR referral link from the task bot (/ref) — not Minex bot</span>
+            <span>User pastes any link then verifies</span>
           </label>
           <p class="hint" id="tVerifyHint">Bot must be admin in the channel/group to verify</p>
           <button class="btn-primary" onclick="window.addAdminTask()">Add Task</button>

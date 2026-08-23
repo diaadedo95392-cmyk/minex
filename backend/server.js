@@ -68,8 +68,7 @@ import {
   normalizeTonWalletAddress,
   buildUserReferralLink,
   isUserReferralLink,
-  extractBotUsernameFromTask,
-  isTaskBotReferralLink,
+  isPastedTaskLink,
   sanitizeBroadcastText
 } from './validate.js';
 import {
@@ -544,7 +543,7 @@ app.post('/api/tasks/complete', requireAuthActive, async (req, res) => {
     }
   }
 
-  if (task.type === 'bot' && task.verify && task.chat_id) {
+  if (task.type === 'bot' && task.verify && task.chat_id && !Number(task.verify_referral)) {
     const ok = await checkChannelMembership(req.telegramId, task.chat_id);
     if (!ok) {
       return res.status(400).json({
@@ -558,21 +557,13 @@ app.post('/api/tasks/complete', requireAuthActive, async (req, res) => {
     const refLink = String(req.body?.refLink || '').trim();
     if (!refLink) {
       return res.status(400).json({
-        error: 'Open the task bot, send /ref, paste YOUR link here, then Verify',
+        error: 'Paste a link in the field, then press Verify',
         code: 'ref_required'
       });
     }
-    const taskBot = extractBotUsernameFromTask(task);
-    if (!taskBot) {
+    if (!isPastedTaskLink(refLink)) {
       return res.status(400).json({
-        error: 'Task misconfigured — set task bot @username in Chat ID or t.me link in URL',
-        code: 'task_misconfigured'
-      });
-    }
-    const minexBot = process.env.BOT_USERNAME || 'Minexnbot';
-    if (!isTaskBotReferralLink(refLink, taskBot, req.telegramId, minexBot)) {
-      return res.status(400).json({
-        error: `Wrong link — paste YOUR referral link from @${taskBot} (not Minex bot)`,
+        error: 'Paste a valid link',
         code: 'ref_invalid'
       });
     }
