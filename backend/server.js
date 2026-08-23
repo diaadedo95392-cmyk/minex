@@ -355,7 +355,19 @@ app.get('/api/user', requireAuth, (req, res) => {
   res.json({ user: sanitizeUser(user), isAdmin: isAdmin(req.telegramId), settings: getPublicSettings() });
 });
 
-app.post('/api/mine', requireAuthActive, (req, res) => {
+app.post('/api/mine', requireAuthActive, async (req, res) => {
+  const channels = getChannels();
+  for (const ch of channels) {
+    const target = ch.username || ch.url;
+    if (!target) continue;
+    const ok = await checkChannelMembership(req.telegramId, target);
+    if (!ok) {
+      return res.status(403).json({
+        error: 'Subscribe to all required channels first, then verify',
+        code: 'not_subscribed'
+      });
+    }
+  }
   const result = claimDailyMine(req.telegramId);
   if (result.error) return res.status(400).json(result);
   const user = getUser(req.telegramId);
@@ -467,8 +479,27 @@ app.post('/api/tasks/complete', requireAuthActive, async (req, res) => {
     const ok = await checkChannelMembership(req.telegramId, chat);
     if (!ok) {
       return res.status(400).json({
+        error: 'Not verified — join the channel/group then press Verify again',
+        code: 'not_joined'
+      });
+    }
+  }
+
+  if (task.type === 'bot' && task.verify && task.chat_id) {
+    const ok = await checkChannelMembership(req.telegramId, task.chat_id);
+    if (!ok) {
+      return res.status(400).json({
         error: 'Not verified — join then press Verify again',
         code: 'not_joined'
+      });
+    }
+  }
+
+  if (task.type === 'bot' && task.verify_referral) {
+    if (!req.body?.refAcknowledged) {
+      return res.status(400).json({
+        error: 'Copy your referral link first, then verify',
+        code: 'ref_required'
       });
     }
   }
@@ -552,7 +583,7 @@ app.get('/api/admin/tasks', requireAdmin, (req, res) => {
 });
 
 app.post('/api/admin/tasks', requireAdmin, (req, res) => {
-  const { title, description, rewardMn, rewardGram, type, url, chatId, verify } = req.body;
+  const { title, description, rewardMn, rewardGram, type, url, chatId, verify, verifyReferral } = req.body;
   if (!title) return res.status(400).json({ error: 'Title required' });
   addTask(
     title,
@@ -562,7 +593,8 @@ app.post('/api/admin/tasks', requireAdmin, (req, res) => {
     type || 'link',
     url || '',
     chatId || '',
-    verify
+    verify,
+    verifyReferral
   );
   res.json({ tasks: getAllTasks() });
 });

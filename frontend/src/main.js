@@ -75,6 +75,7 @@ const state = {
   referrals: [],
   refStats: {},
   refLink: '',
+  refLinkCopied: false,
   tasks: [],
   channels: [],
   allSubscribed: true,
@@ -118,8 +119,29 @@ function fmt(n, d = 4) {
   return Number(n || 0).toFixed(d).replace(/\.?0+$/, match => match === '.' ? '' : match.replace(/0+$/, '').replace(/\.$/, ''));
 }
 
-function copyText(text) {
-  navigator.clipboard.writeText(text).then(() => toast(tr('copied')));
+async function copyText(text) {
+  if (!text) return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    toast(tr('copied'));
+    return true;
+  } catch {
+    if (tg?.showAlert) tg.showAlert(text);
+    else toast(text);
+    return false;
+  }
 }
 
 function toast(msg) {
@@ -194,6 +216,9 @@ async function loadReferrals() {
 async function loadTasks() {
   const data = await api('/tasks');
   state.tasks = data.tasks;
+  if (state.tasks.some(t => t.type === 'bot' && Number(t.verify_referral) === 1)) {
+    await loadReferrals();
+  }
 }
 
 async function loadMyPromos() {
@@ -292,7 +317,7 @@ function renderSubscribeGate() {
           </a>
         `).join('')}
       </div>
-      <button class="btn-primary" onclick="window.checkSubs()">${tr('checkSubscription')}</button>
+      <button class="btn-primary" onclick="window.checkSubs()">${tr('verify')}</button>
     </div>
   `;
 }
@@ -389,19 +414,33 @@ function renderTasks() {
   return state.tasks.map(t => {
     const meta = taskTypeMeta(t.type);
     const done = Number(t.completed) === 1;
-    const needsVerify = t.verify || ['channel', 'group'].includes(t.type);
+    const needsVerify = Number(t.verify) === 1
+      || ['channel', 'group'].includes(t.type)
+      || (t.type === 'bot' && Number(t.verify_referral) === 1);
+    const needsRef = t.type === 'bot' && Number(t.verify_referral) === 1 && !done;
+    const refLink = state.refLink || `https://t.me/Minexnbot?start=ref${state.user?.telegramId || ''}`;
+  const safeUrl = (t.url || '').replace(/'/g, "\\'");
     return `
       <div class="task-card glass shine ${done ? 'done' : ''}">
         <div class="task-head">
           <div>
             <span class="task-type">${meta.icon} ${meta.label}</span>
-            <h3>${t.title}</h3>
+            <h3>${escapeHtml(t.title)}</h3>
           </div>
           <span class="reward">+${t.reward_mn} MN</span>
         </div>
-        ${t.description ? `<p>${t.description}</p>` : ''}
+        ${t.description ? `<p>${escapeHtml(t.description)}</p>` : ''}
+        ${needsRef ? `
+          <div class="task-ref-box">
+            <p class="hint">${tr('botTaskRefHint')}</p>
+            <div class="copy-field" onclick="window.copyRefLink()">
+              <code>${escapeHtml(refLink)}</code><span>📋</span>
+            </div>
+            <button type="button" class="btn-sm copy-ref-btn" onclick="window.copyRefLink()">${tr('copyRefLink')}</button>
+          </div>
+        ` : ''}
         <div class="task-actions">
-          ${t.url && !done ? `<a href="${t.url}" target="_blank" class="btn-open" onclick="window.openTaskLink(event, '${t.url}')">${tr('open')}</a>` : ''}
+          ${t.url && !done ? `<a href="${t.url}" target="_blank" class="btn-open" onclick="window.openTaskLink(event, '${safeUrl}')">${tr('open')}</a>` : ''}
           ${done
             ? `<button class="btn-sm done" disabled>✅ ${tr('done')}</button>`
             : `<button class="btn-sm verify" onclick="window.completeTask(${t.id})">${needsVerify ? tr('verify') : tr('claim')}</button>`
@@ -518,10 +557,13 @@ function renderReferrals() {
         <div><span>${fmt(state.refStats.earnedGram || 0, 4)}</span><small>${tr('gramEarned')}</small></div>
       </div>
       <p class="hint">${tr('referralHint', { bonus: state.settings.referralBonus, percent: state.settings.referralPercent })}</p>
-      <div class="copy-field" onclick="copyText('${state.refLink}')">
+      <div class="copy-field" onclick="window.copyRefLink()">
         <code>${state.refLink || tr('loading')}</code><span>📋</span>
       </div>
-      <button class="btn-sm" onclick="window.shareRef()">${tr('shareLink')}</button>
+      <div class="ref-actions">
+        <button type="button" class="btn-primary" onclick="window.copyRefLink()">${tr('copyRefLink')}</button>
+        <button type="button" class="btn-sm" onclick="window.shareRef()">${tr('shareLink')}</button>
+      </div>
     </div>
     ${state.referrals.length ? state.referrals.map(r => {
       const name = escapeHtml(r.firstName || r.username || tr('telegramId'));
@@ -777,8 +819,17 @@ window.openTaskLink = (e, url) => {
 
 window.completeTask = async (id) => {
   if (!await requireRewardAd()) return;
+  const task = state.tasks.find(t => t.id === id);
+  const body = { taskId: id };
+  if (task?.type === 'bot' && Number(task.verify_referral) === 1) {
+    if (!state.refLinkCopied) {
+      toast(tr('copyRefFirst'));
+      return;
+    }
+    body.refAcknowledged = true;
+  }
   try {
-    const data = await api('/tasks/complete', { method: 'POST', body: JSON.stringify({ taskId: id }) });
+    const data = await api('/tasks/complete', { method: 'POST', body: JSON.stringify(body) });
     state.user = data.user;
     toast(tr('verifiedMn', { amount: data.rewardMn }));
     await loadTasks();
@@ -786,9 +837,20 @@ window.completeTask = async (id) => {
   } catch (e) { toast(e.message); }
 };
 
+window.copyRefLink = async () => {
+  if (!state.refLink) await loadReferrals();
+  const ok = await copyText(state.refLink);
+  if (ok) state.refLinkCopied = true;
+};
+
 window.checkSubs = async () => {
   await loadChannels();
-  render();
+  if (state.allSubscribed) {
+    toast(tr('subscriptionVerified'));
+    render();
+  } else {
+    toast(tr('subscribeFirst'));
+  }
 };
 
 window.shareRef = () => {
@@ -948,12 +1010,20 @@ function renderAdminTab() {
           <input id="tUrl" class="input" placeholder="Open URL (t.me/... or https://...)" />
           <input id="tChatId" class="input" placeholder="@username or chat id (for verify)" />
           <input id="tMn" class="input" placeholder="MN reward" type="number" />
+          <label id="tVerifyWrap" class="checkbox-row">
+            <input type="checkbox" id="tVerify" checked />
+            <span id="tVerifyLabel">Verify membership after join</span>
+          </label>
+          <label id="tVerifyRefWrap" class="checkbox-row" style="display:none">
+            <input type="checkbox" id="tVerifyRef" />
+            <span>Require referral link copy + verify</span>
+          </label>
           <p class="hint" id="tVerifyHint">Bot must be admin in the channel/group to verify</p>
           <button class="btn-primary" onclick="window.addAdminTask()">Add Task</button>
         </div>
         ${(d.tasks || []).map(t => `
           <div class="glass task-admin-row">
-            <div><b>${t.title}</b> · ${t.type} · +${t.reward_mn} MN</div>
+            <div><b>${t.title}</b> · ${t.type} · +${t.reward_mn} MN${Number(t.verify) ? ' · verify' : ''}${Number(t.verify_referral) ? ' · ref' : ''}</div>
             <button onclick="window.delTask(${t.id})">🗑</button>
           </div>
         `).join('')}
@@ -1028,16 +1098,18 @@ window.delPromo = async (id) => {
 };
 
 window.addAdminTask = async () => {
+  const type = document.getElementById('tType').value;
   await api('/admin/tasks', {
     method: 'POST',
     body: JSON.stringify({
       title: document.getElementById('tTitle').value,
       description: document.getElementById('tDesc').value,
-      type: document.getElementById('tType').value,
+      type,
       url: document.getElementById('tUrl').value,
       chatId: document.getElementById('tChatId').value,
       rewardMn: document.getElementById('tMn').value,
-      verify: ['channel', 'group'].includes(document.getElementById('tType').value)
+      verify: document.getElementById('tVerify').checked,
+      verifyReferral: type === 'bot' && document.getElementById('tVerifyRef').checked
     })
   });
   await window.setAdminTab('tasks');
@@ -1048,14 +1120,28 @@ window.onTaskTypeChange = () => {
   const type = document.getElementById('tType')?.value;
   const hint = document.getElementById('tVerifyHint');
   const chat = document.getElementById('tChatId');
+  const verifyWrap = document.getElementById('tVerifyWrap');
+  const verifyRefWrap = document.getElementById('tVerifyRefWrap');
+  const verifyLabel = document.getElementById('tVerifyLabel');
   if (!hint) return;
   if (type === 'channel' || type === 'group') {
-    hint.textContent = 'Bot must be admin — users Verify after joining';
+    hint.textContent = 'Bot must be admin — users join then Verify';
     if (chat) chat.placeholder = '@channel or @group (required for verify)';
+    if (verifyWrap) verifyWrap.style.display = '';
+    if (verifyRefWrap) verifyRefWrap.style.display = 'none';
+    if (verifyLabel) verifyLabel.textContent = 'Verify membership after join';
+    const v = document.getElementById('tVerify');
+    if (v) v.checked = true;
   } else if (type === 'bot') {
-    hint.textContent = 'User opens bot link then claims reward';
+    hint.textContent = 'User opens bot link — optional: verify channel in chat id field';
+    if (chat) chat.placeholder = '@channel or @group (optional, for verify)';
+    if (verifyWrap) verifyWrap.style.display = '';
+    if (verifyRefWrap) verifyRefWrap.style.display = '';
+    if (verifyLabel) verifyLabel.textContent = 'Verify membership (if chat id set)';
   } else {
     hint.textContent = 'External link — user opens then claims';
+    if (verifyWrap) verifyWrap.style.display = 'none';
+    if (verifyRefWrap) verifyRefWrap.style.display = 'none';
   }
 };
 

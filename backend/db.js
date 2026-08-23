@@ -139,6 +139,7 @@ export async function initDatabase() {
   hookDbPersist(_db);
   _db.exec(SCHEMA);
   migrateUserColumns();
+  migrateTaskColumns();
   dbReady = true;
 }
 
@@ -159,6 +160,14 @@ function migrateUserColumns() {
   const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
   if (!cols.includes('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT DEFAULT 'en'");
   if (!cols.includes('banned')) db.exec('ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0');
+}
+
+function migrateTaskColumns() {
+  const cols = db.prepare('PRAGMA table_info(tasks)').all().map(c => c.name);
+  if (!cols.includes('verify_referral')) {
+    db.exec('ALTER TABLE tasks ADD COLUMN verify_referral INTEGER DEFAULT 0');
+  }
+  db.exec("UPDATE tasks SET verify = 1 WHERE type IN ('channel', 'group') AND (verify IS NULL OR verify = 0)");
 }
 
 function getOrCreateUser(telegramId, data = {}) {
@@ -488,12 +497,21 @@ function getAllTasks() {
   return db.prepare('SELECT * FROM tasks ORDER BY id DESC').all();
 }
 
-function addTask(title, description, rewardMn, rewardGram, type, url, chatId, verify) {
-  const needsVerify = ['channel', 'group'].includes(type) ? 1 : 0;
+function addTask(title, description, rewardMn, rewardGram, type, url, chatId, verify, verifyReferral) {
+  const t = type || 'link';
+  let vrf = 0;
+  if (['channel', 'group'].includes(t)) {
+    vrf = verify === false || verify === 0 || verify === '0' ? 0 : 1;
+  } else if (t === 'bot') {
+    vrf = verify ? 1 : 0;
+  } else {
+    vrf = verify ? 1 : 0;
+  }
+  const vref = verifyReferral ? 1 : 0;
   db.prepare(
-    `INSERT INTO tasks (title, description, reward_mn, reward_gram, type, url, chat_id, verify)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(title, description || '', rewardMn, rewardGram || 0, type || 'link', url || '', chatId || '', needsVerify);
+    `INSERT INTO tasks (title, description, reward_mn, reward_gram, type, url, chat_id, verify, verify_referral)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(title, description || '', rewardMn, rewardGram || 0, t, url || '', chatId || '', vrf, vref);
 }
 
 function deleteTask(id) {
