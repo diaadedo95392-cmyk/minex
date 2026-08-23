@@ -53,7 +53,7 @@ import {
   setSetting,
   initDatabase
 } from './db.js';
-import { getPersistStatus } from './dbPersist.js';
+import { getPersistStatus, flushDbSync } from './dbPersist.js';
 import { discoverBlobEnv } from './blobEnv.js';
 import {
   getUserIdFromInitData,
@@ -202,7 +202,9 @@ app.get('/api/health', async (_, res) => {
         mode: persist.blobMode,
         restored: persist.sessionLoadedFromCloud,
         blobExists: persist.cloudBlobExists,
-        syncReady: persist.blobSyncAllowed
+        syncReady: persist.blobSyncAllowed,
+        lastSyncAt: persist.lastSyncAt || 0,
+        syncError: persist.lastSyncError || ''
       }
     });
   } catch (e) {
@@ -220,6 +222,12 @@ if (process.env.VERCEL) {
       console.error('Init error:', e.message);
       res.status(503).json({ error: 'Service starting, try again' });
     }
+  });
+  app.use((req, res, next) => {
+    const save = () => flushDbSync().catch(() => {});
+    res.on('finish', save);
+    res.on('close', save);
+    next();
   });
 }
 

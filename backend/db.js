@@ -3,7 +3,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { mkdirSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
-import { loadDbFromBlob, setDbFilePath, hookDbPersist, setUserCountFn, setBlobSyncAllowed, enableBlobSyncAfterFirstWrite } from './dbPersist.js';
+import { loadDbFromBlob, setDbFilePath, hookDbPersist, setUserCountFn, setBlobSyncAllowed, enableBlobSyncAfterFirstWrite, scheduleDbSync } from './dbPersist.js';
 import { normalizeTonWalletAddress } from './validate.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -155,9 +155,15 @@ export async function initDatabase() {
 
   if (blob.loaded || blob.fromBackup) {
     setBlobSyncAllowed(true);
-  } else if (!blob.existed) {
+    if (_db.prepare('SELECT COUNT(*) as c FROM users').get().c > 0) {
+      scheduleDbSync();
+    }
+  } else if (!blob.existed || blob.corrupt) {
     const userCount = _db.prepare('SELECT COUNT(*) as c FROM users').get().c;
-    if (userCount > 0) setBlobSyncAllowed(true);
+    if (userCount > 0) {
+      setBlobSyncAllowed(true);
+      scheduleDbSync();
+    }
   }
 
   dbReady = true;
