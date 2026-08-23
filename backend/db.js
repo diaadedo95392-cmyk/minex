@@ -128,6 +128,12 @@ function getOrCreateUser(telegramId, data = {}) {
   if (user?.banned) return { ...user, _banned: true };
   if (!user) {
     const memo = genMemo();
+    let referrerId = null;
+    if (data.referrer_id && data.referrer_id !== String(telegramId)) {
+      const refUser = db.prepare('SELECT telegram_id FROM users WHERE telegram_id = ?')
+        .get(String(data.referrer_id));
+      if (refUser) referrerId = String(data.referrer_id);
+    }
     db.prepare(
       `INSERT INTO users (telegram_id, username, first_name, deposit_memo, referrer_id)
        VALUES (?, ?, ?, ?, ?)`
@@ -136,13 +142,13 @@ function getOrCreateUser(telegramId, data = {}) {
       data.username || '',
       data.first_name || '',
       memo,
-      data.referrer_id || null
+      referrerId
     );
     user = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(String(telegramId));
 
-    if (data.referrer_id && data.referrer_id !== String(telegramId)) {
+    if (referrerId) {
       const bonus = Number(process.env.REFERRAL_BONUS_MN || 50);
-      logReferralEarning(data.referrer_id, String(telegramId), bonus, 0, 'signup');
+      logReferralEarning(referrerId, String(telegramId), bonus, 0, 'signup');
     }
   } else if (data.username || data.first_name) {
     db.prepare('UPDATE users SET username = ?, first_name = ? WHERE telegram_id = ?')
@@ -213,74 +219,86 @@ function getAvailableTaskCount(userId) {
 }
 
 function claimDailyMine(telegramId) {
-  const user = getUser(telegramId);
-  if (!user) return { error: 'User not found' };
-  if (user.mn_balance <= 0) {
-    const availableTasks = getAvailableTaskCount(telegramId);
-    return {
-      error: 'Complete Tasks to earn MN and unlock daily mining',
-      code: 'needs_tasks',
-      availableTasks
-    };
-  }
+  return db.transaction(() => {
+    const user = getUser(telegramId);
+    if (!user) return { error: 'User not found' };
+    if (user.mn_balance <= 0) {
+      const availableTasks = getAvailableTaskCount(telegramId);
+      return {
+        error: 'Complete Tasks to earn MN and unlock daily mining',
+        code: 'needs_tasks',
+        availableTasks
+      };
+    }
 
-  const now = Math.floor(Date.now() / 1000);
-  const last = user.last_mine_at || 0;
-  const cooldown = 86400;
-  if (now - last < cooldown) {
-    return { error: 'Already claimed', nextClaim: last + cooldown };
-  }
+    const now = Math.floor(Date.now() / 1000);
+    const last = user.last_mine_at || 0;
+    const cooldown = 86400;
+    if (now - last < cooldown) {
+      return { error: 'Already claimed', nextClaim: last + cooldown };
+    }
 
-  const reward = dailyMineReward(user.mn_balance);
-  db.prepare('UPDATE users SET gram_balance = gram_balance + ?, last_mine_at = ? WHERE telegram_id = ?')
-    .run(reward, now, String(telegramId));
+    const reward = dailyMineReward(user.mn_balance);
+    const updated = db.prepare(
+      'UPDATE users SET gram_balance = gram_balance + ?, last_mine_at = ? WHERE telegram_id = ? AND (last_mine_at IS NULL OR last_mine_at = 0 OR ? - last_mine_at >= ?)'
+    ).run(reward, now, String(telegramId), now, cooldown);
+    if (updated.changes === 0) {
+      return { error: 'Already claimed', nextClaim: last + cooldown };
+    }
 
-  // 5% to referrer
-  if (user.referrer_id) {
-    const refPercent = Number(process.env.REFERRAL_PERCENT || 5) / 100;
-    const refReward = reward * refPercent;
-    logReferralEarning(user.referrer_id, telegramId, 0, refReward, 'mine');
-  }
+    if (user.referrer_id) {
+      const refPercent = Number(process.env.REFERRAL_PERCENT || 5) / 100;
+      const refReward = reward * refPercent;
+      logReferralEarning(user.referrer_id, telegramId, 0, refReward, 'mine');
+    }
 
-  return { reward, nextClaim: now + cooldown };
+    return { reward, nextClaim: now + cooldown };
+  })();
 }
 
 const MIN_USER_PROMO_MN = 50;
 const MIN_USER_PROMO_USES = 5;
 
 function createUserPromo(creatorId, code, rewardMn, maxUses) {
-  const user = getUser(creatorId);
-  if (!user) return { error: 'User not found' };
-  const mn = Number(rewardMn);
-  const uses = Number(maxUses);
-  if (!code || !String(code).trim()) return { error: 'Enter a promo code name' };
-  if (!Number.isFinite(mn) || mn < MIN_USER_PROMO_MN) {
-    return { error: `Minimum ${MIN_USER_PROMO_MN} MN per person` };
-  }
-  if (!Number.isFinite(uses) || uses < MIN_USER_PROMO_USES || !Number.isInteger(uses)) {
-    return { error: `Minimum ${MIN_USER_PROMO_USES} people` };
-  }
-  const totalCost = mn * uses;
-  if (user.mn_balance < totalCost) {
-    return {
-      error: `Need ${totalCost} MN (you have ${user.mn_balance} MN)`,
-      need: totalCost,
-      have: user.mn_balance
-    };
-  }
+  return db.transaction(() => {
+    const user = getUser(creatorId);
+    if (!user) return { error: 'User not found' };
+    const mn = Number(rewardMn);
+    const uses = Number(maxUses);
+    const normalized = String(code || '').trim().toUpperCase();
+    if (!normalized) return { error: 'Enter a promo code name' };
+    if (!Number.isFinite(mn) || mn < MIN_USER_PROMO_MN) {
+      return { error: `Minimum ${MIN_USER_PROMO_MN} MN per person` };
+    }
+    if (!Number.isFinite(uses) || uses < MIN_USER_PROMO_USES || !Number.isInteger(uses)) {
+      return { error: `Minimum ${MIN_USER_PROMO_USES} people` };
+    }
+    const totalCost = mn * uses;
+    if (user.mn_balance < totalCost) {
+      return {
+        error: `Need ${totalCost} MN (you have ${user.mn_balance} MN)`,
+        need: totalCost,
+        have: user.mn_balance
+      };
+    }
 
-  const existing = db.prepare('SELECT id FROM promo_codes WHERE code = ?').get(String(code).trim().toUpperCase());
-  if (existing) return { error: 'Code already exists' };
+    const existing = db.prepare('SELECT id FROM promo_codes WHERE code = ?').get(normalized);
+    if (existing) return { error: 'Code already exists' };
 
-  db.prepare('UPDATE users SET mn_balance = mn_balance - ? WHERE telegram_id = ?')
-    .run(totalCost, String(creatorId));
+    const deducted = db.prepare(
+      'UPDATE users SET mn_balance = mn_balance - ? WHERE telegram_id = ? AND mn_balance >= ?'
+    ).run(totalCost, String(creatorId), totalCost);
+    if (deducted.changes === 0) {
+      return { error: `Need ${totalCost} MN (you have ${user.mn_balance} MN)` };
+    }
 
-  db.prepare(
-    `INSERT INTO promo_codes (code, reward_mn, max_uses, creator_id, is_admin)
-     VALUES (?, ?, ?, ?, 0)`
-  ).run(String(code).trim().toUpperCase(), mn, uses, String(creatorId));
+    db.prepare(
+      `INSERT INTO promo_codes (code, reward_mn, max_uses, creator_id, is_admin)
+       VALUES (?, ?, ?, ?, 0)`
+    ).run(normalized, mn, uses, String(creatorId));
 
-  return { success: true, totalCost };
+    return { success: true, totalCost };
+  })();
 }
 
 function createAdminPromo(code, rewardMn, rewardGram, maxUses) {
@@ -294,28 +312,34 @@ function createAdminPromo(code, rewardMn, rewardGram, maxUses) {
 }
 
 function usePromo(telegramId, code) {
-  const promo = db.prepare('SELECT * FROM promo_codes WHERE code = ?').get(code.toUpperCase());
-  if (!promo) return { error: 'Invalid promo code' };
-  if (promo.used_count >= promo.max_uses) return { error: 'Promo code expired' };
+  return db.transaction(() => {
+    const normalized = String(code || '').trim().toUpperCase();
+    const promo = db.prepare('SELECT * FROM promo_codes WHERE code = ?').get(normalized);
+    if (!promo) return { error: 'Invalid promo code' };
 
-  const used = db.prepare('SELECT 1 FROM promo_uses WHERE user_id = ? AND promo_id = ?')
-    .get(String(telegramId), promo.id);
-  if (used) return { error: 'You already used this code' };
+    const used = db.prepare('SELECT 1 FROM promo_uses WHERE user_id = ? AND promo_id = ?')
+      .get(String(telegramId), promo.id);
+    if (used) return { error: 'You already used this code' };
 
-  db.prepare('INSERT INTO promo_uses (user_id, promo_id) VALUES (?, ?)')
-    .run(String(telegramId), promo.id);
-  db.prepare('UPDATE promo_codes SET used_count = used_count + 1 WHERE id = ?').run(promo.id);
+    const bumped = db.prepare(
+      'UPDATE promo_codes SET used_count = used_count + 1 WHERE id = ? AND used_count < max_uses'
+    ).run(promo.id);
+    if (bumped.changes === 0) return { error: 'Promo code expired' };
 
-  if (promo.reward_mn > 0) {
-    db.prepare('UPDATE users SET mn_balance = mn_balance + ? WHERE telegram_id = ?')
-      .run(promo.reward_mn, String(telegramId));
-  }
-  if (promo.reward_gram > 0) {
-    db.prepare('UPDATE users SET gram_balance = gram_balance + ? WHERE telegram_id = ?')
-      .run(promo.reward_gram, String(telegramId));
-  }
+    db.prepare('INSERT INTO promo_uses (user_id, promo_id) VALUES (?, ?)')
+      .run(String(telegramId), promo.id);
 
-  return { rewardMn: promo.reward_mn, rewardGram: promo.reward_gram };
+    if (promo.reward_mn > 0) {
+      db.prepare('UPDATE users SET mn_balance = mn_balance + ? WHERE telegram_id = ?')
+        .run(promo.reward_mn, String(telegramId));
+    }
+    if (promo.reward_gram > 0) {
+      db.prepare('UPDATE users SET gram_balance = gram_balance + ? WHERE telegram_id = ?')
+        .run(promo.reward_gram, String(telegramId));
+    }
+
+    return { rewardMn: promo.reward_mn, rewardGram: promo.reward_gram };
+  })();
 }
 
 function getUserPromos(creatorId) {
@@ -332,16 +356,17 @@ function deletePromo(id) {
 }
 
 function creditDeposit(userId, amountTon, amountMn, memo, txHash) {
-  const exists = db.prepare('SELECT 1 FROM processed_tx WHERE tx_hash = ?').get(txHash);
-  if (exists) return false;
+  return db.transaction(() => {
+    const inserted = db.prepare('INSERT OR IGNORE INTO processed_tx (tx_hash) VALUES (?)').run(txHash);
+    if (inserted.changes === 0) return false;
 
-  db.prepare('INSERT INTO processed_tx (tx_hash) VALUES (?)').run(txHash);
-  db.prepare('UPDATE users SET mn_balance = mn_balance + ? WHERE telegram_id = ?')
-    .run(amountMn, String(userId));
-  db.prepare(
-    `INSERT INTO deposits (user_id, amount_ton, amount_mn, memo, tx_hash) VALUES (?, ?, ?, ?, ?)`
-  ).run(String(userId), amountTon, amountMn, memo, txHash);
-  return true;
+    db.prepare('UPDATE users SET mn_balance = mn_balance + ? WHERE telegram_id = ?')
+      .run(amountMn, String(userId));
+    db.prepare(
+      `INSERT INTO deposits (user_id, amount_ton, amount_mn, memo, tx_hash) VALUES (?, ?, ?, ?, ?)`
+    ).run(String(userId), amountTon, amountMn, memo, txHash);
+    return true;
+  })();
 }
 
 function findUserByMemo(memo) {
@@ -349,21 +374,27 @@ function findUserByMemo(memo) {
 }
 
 function requestWithdraw(userId, amountGram) {
-  const user = getUser(userId);
-  if (!user) return { error: 'User not found' };
-  if (!user.wallet_address) return { error: 'Connect wallet first' };
-  const min = Number(process.env.MIN_WITHDRAW_GRAM || 0.001);
-  if (amountGram < min) return { error: `Minimum withdraw is ${min} Gram` };
-  if (user.gram_balance < amountGram) return { error: 'Insufficient Gram balance' };
+  return db.transaction(() => {
+    const user = getUser(userId);
+    if (!user) return { error: 'User not found' };
+    if (!user.wallet_address) return { error: 'Connect wallet first' };
+    const min = Number(process.env.MIN_WITHDRAW_GRAM || 0.001);
+    if (!Number.isFinite(amountGram) || amountGram < min) {
+      return { error: `Minimum withdraw is ${min} Gram` };
+    }
+    if (user.gram_balance < amountGram) return { error: 'Insufficient Gram balance' };
 
-  db.prepare('UPDATE users SET gram_balance = gram_balance - ? WHERE telegram_id = ?')
-    .run(amountGram, String(userId));
+    const deducted = db.prepare(
+      'UPDATE users SET gram_balance = gram_balance - ? WHERE telegram_id = ? AND gram_balance >= ?'
+    ).run(amountGram, String(userId), amountGram);
+    if (deducted.changes === 0) return { error: 'Insufficient Gram balance' };
 
-  const result = db.prepare(
-    `INSERT INTO withdrawals (user_id, amount_gram, wallet, status) VALUES (?, ?, ?, 'pending')`
-  ).run(String(userId), amountGram, user.wallet_address);
+    const result = db.prepare(
+      `INSERT INTO withdrawals (user_id, amount_gram, wallet, status) VALUES (?, ?, ?, 'pending')`
+    ).run(String(userId), amountGram, user.wallet_address);
 
-  return { id: result.lastInsertRowid, wallet: user.wallet_address, amount: amountGram };
+    return { id: result.lastInsertRowid, wallet: user.wallet_address, amount: amountGram };
+  })();
 }
 
 function completeWithdraw(id, txHash, status = 'completed') {
@@ -423,7 +454,7 @@ function getAllTasks() {
 }
 
 function addTask(title, description, rewardMn, rewardGram, type, url, chatId, verify) {
-  const needsVerify = ['channel', 'group', 'bot'].includes(type) ? 1 : (verify ? 1 : 0);
+  const needsVerify = ['channel', 'group'].includes(type) ? 1 : 0;
   db.prepare(
     `INSERT INTO tasks (title, description, reward_mn, reward_gram, type, url, chat_id, verify)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`

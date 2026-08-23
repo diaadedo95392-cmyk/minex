@@ -16,8 +16,10 @@ export async function sendMessage(chatId, text, extra = {}) {
   return tg('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', ...extra });
 }
 
-export async function setWebhook(url) {
-  return tg('setWebhook', { url, allowed_updates: ['message', 'callback_query'] });
+export async function setWebhook(url, secretToken) {
+  const body = { url, allowed_updates: ['message', 'callback_query'] };
+  if (secretToken) body.secret_token = secretToken;
+  return tg('setWebhook', body);
 }
 
 export async function deleteWebhook() {
@@ -226,7 +228,11 @@ export async function initBot(webAppUrl) {
   await setMyCommands();
   await syncOpenAppButton(url);
   const webhookUrl = `${url}/api/webhook`;
-  await setWebhook(webhookUrl);
+  const secret = process.env.WEBHOOK_SECRET;
+  if (!secret) {
+    console.warn('WEBHOOK_SECRET not set — generate one in .env for production');
+  }
+  await setWebhook(webhookUrl, secret);
   console.log('Bot webhook set:', webhookUrl);
 }
 

@@ -88,17 +88,17 @@ function tr(key, vars) {
   return t(key, state.lang, vars);
 }
 
-function getTelegramId() {
-  return tg?.initDataUnsafe?.user?.id ? String(tg.initDataUnsafe.user.id) : '7540135158';
-}
-
 function getUserInfo() {
-  const u = tg?.initDataUnsafe?.user;
+  if (!tg?.initData) {
+    throw new Error(tr('openInTelegram'));
+  }
+  const u = tg.initDataUnsafe?.user;
+  if (!u?.id) throw new Error(tr('openInTelegram'));
   return {
-    telegramId: getTelegramId(),
-    username: u?.username || '',
-    firstName: u?.first_name || 'User',
-    initData: tg?.initData || ''
+    telegramId: String(u.id),
+    username: u.username || '',
+    firstName: u.first_name || 'User',
+    initData: tg.initData
   };
 }
 
@@ -106,7 +106,6 @@ async function api(path, opts = {}) {
   const info = getUserInfo();
   const headers = {
     'Content-Type': 'application/json',
-    'x-telegram-id': info.telegramId,
     'x-telegram-init-data': info.initData
   };
   const res = await fetch(`/api${path}`, { ...opts, headers: { ...headers, ...opts.headers } });
@@ -142,6 +141,10 @@ function timeLeft(ts) {
 
 async function init() {
   try {
+    if (!tg?.initData) {
+      document.getElementById('app').innerHTML = `<div class="error glass">${tr('openInTelegram')}</div>`;
+      return;
+    }
     const info = getUserInfo();
     let referrerId = null;
     const startParam = tg?.initDataUnsafe?.start_param;
@@ -151,10 +154,8 @@ async function init() {
     const data = await api('/auth', {
       method: 'POST',
       body: JSON.stringify({
-        telegramId: info.telegramId,
         username: info.username,
-        firstName: info.firstName,
-        referrerId
+        firstName: info.firstName
       })
     });
     state.user = data.user;

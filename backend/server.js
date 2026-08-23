@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import { join, dirname } from 'path';
 import { writeFileSync } from 'fs';
 import { fileURLToPath } from 'url';
+import { randomBytes } from 'crypto';
 import {
   getOrCreateUser,
   getUser,
@@ -49,6 +51,18 @@ import {
   setSetting
 } from './db.js';
 import {
+  getUserIdFromInitData,
+  getReferrerFromInitData,
+  getUserProfileFromInitData
+} from './auth.js';
+import {
+  isValidPromoCode,
+  normalizePromoCode,
+  parsePositiveAmount,
+  isValidTonAddress,
+  sanitizeBroadcastText
+} from './validate.js';
+import {
   initTon,
   getWalletBalance,
   sendTon,
@@ -68,88 +82,163 @@ import { startDepositMonitor, setDepositNotifier } from './depositMonitor.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3001;
-const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID);
+const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || '');
 
-app.use(cors());
-app.use(express.json());
+app.set('trust proxy', 1);
 
-function verifyTelegramUser(req) {
+const allowedWebApp = () => normalizeWebAppUrl(process.env.WEBAPP_URL) || '';
+
+app.use(cors({
+  origin(origin, callback) {
+    const allowed = allowedWebApp();
+    if (!origin || !allowed || origin.replace(/\/$/, '') === allowed) {
+      callback(null, true);
+    } else {
+      callback(null, false);
+    }
+  },
+  methods: ['GET', 'POST', 'DELETE'],
+  allowedHeaders: ['Content-Type', 'x-telegram-init-data']
+}));
+app.use(express.json({ limit: '32kb' }));
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60 });
+const withdrawLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10 });
+const promoLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 30 });
+const webhookLimiter = rateLimit({ windowMs: 60 * 1000, max: 120 });
+
+app.use('/api/', apiLimiter);
+
+function requireAuth(req, res, next) {
   const initData = req.headers['x-telegram-init-data'] || req.body?.initData;
-  const telegramId = req.headers['x-telegram-id'] || req.body?.telegramId;
-  if (telegramId) return String(telegramId);
-  if (initData) {
-    try {
-      const params = new URLSearchParams(initData);
-      const user = JSON.parse(params.get('user') || '{}');
-      if (user.id) return String(user.id);
-    } catch {}
-  }
-  return null;
+  const id = getUserIdFromInitData(initData);
+  if (!id) return res.status(401).json({ error: 'Unauthorized' });
+  req.telegramId = id;
+  req.initData = initData;
+  next();
+}
+
+function requireAuthActive(req, res, next) {
+  requireAuth(req, res, () => {
+    if (isUserBanned(req.telegramId)) {
+      return res.status(403).json({ error: 'Account banned', code: 'banned' });
+    }
+    next();
+  });
+}
+
+function requireAdmin(req, res, next) {
+  requireAuth(req, res, () => {
+    if (!ADMIN_ID || !isAdmin(req.telegramId)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    next();
+  });
 }
 
 function isAdmin(id) {
-  return String(id) === ADMIN_ID;
+  return ADMIN_ID && String(id) === ADMIN_ID;
 }
 
-function checkBanned(req, res) {
-  const id = verifyTelegramUser(req);
-  if (!id) return null;
-  if (isUserBanned(id)) {
-    res.status(403).json({ error: 'Account banned', code: 'banned' });
-    return null;
+function safeErr(e, fallback = 'Server error') {
+  console.error(e);
+  return process.env.NODE_ENV === 'production' ? fallback : e.message;
+}
+
+function cfg(key, envKey, fallback) {
+  const fromDb = getSetting(key, '');
+  if (fromDb !== '') return Number(fromDb);
+  return Number(process.env[envKey] ?? fallback);
+}
+
+function persistSetting(key, value) {
+  if (value === undefined || value === null || value === '') return;
+  setSetting(key, String(value));
+}
+
+function loadPersistedSettings() {
+  const pairs = [
+    ['deposit_rate_mn', 'DEPOSIT_RATE_MN'],
+    ['min_withdraw_gram', 'MIN_WITHDRAW_GRAM'],
+    ['daily_mine_rate', 'DAILY_MINE_GRAM_PER_1000_MN'],
+    ['referral_bonus_mn', 'REFERRAL_BONUS_MN'],
+    ['referral_percent', 'REFERRAL_PERCENT']
+  ];
+  for (const [dbKey, envKey] of pairs) {
+    const v = getSetting(dbKey, '');
+    if (v !== '') process.env[envKey] = v;
   }
-  return id;
 }
 
-app.post('/api/webhook', async (req, res) => {
+function ensureWebhookSecret() {
+  if (!process.env.WEBHOOK_SECRET) {
+    process.env.WEBHOOK_SECRET = randomBytes(32).toString('hex');
+    setSetting('webhook_secret', process.env.WEBHOOK_SECRET);
+    console.warn('Generated WEBHOOK_SECRET — save it in .env for production');
+  }
+}
+
+app.post('/api/webhook', webhookLimiter, async (req, res) => {
+  const secret = process.env.WEBHOOK_SECRET;
+  if (secret && req.headers['x-telegram-bot-api-secret-token'] !== secret) {
+    return res.status(403).end();
+  }
   try {
     await processUpdate(req.body);
+    res.json({ ok: true });
   } catch (e) {
     console.error('Webhook error:', e.message);
+    res.status(500).json({ error: 'Webhook failed' });
   }
-  res.json({ ok: true });
 });
 
 app.get('/api/health', (_, res) => res.json({ ok: true }));
 
-app.post('/api/auth', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  if (isUserBanned(id)) return res.status(403).json({ error: 'Account banned', code: 'banned' });
+app.post('/api/auth', authLimiter, requireAuth, (req, res) => {
+  if (isUserBanned(req.telegramId)) {
+    return res.status(403).json({ error: 'Account banned', code: 'banned' });
+  }
 
-  const { username, firstName, referrerId } = req.body;
-  const user = getOrCreateUser(id, {
-    username,
-    first_name: firstName,
+  const profile = getUserProfileFromInitData(req.initData);
+  const existing = getUser(req.telegramId);
+  const referrerId = existing ? null : getReferrerFromInitData(req.initData);
+
+  const user = getOrCreateUser(req.telegramId, {
+    username: profile?.username,
+    first_name: profile?.firstName,
     referrer_id: referrerId
   });
 
   res.json({
     user: sanitizeUser(user),
-    isAdmin: isAdmin(id),
+    isAdmin: isAdmin(req.telegramId),
     settings: getPublicSettings()
   });
 });
 
-app.post('/api/settings/language', (req, res) => {
-  const id = checkBanned(req, res);
-  if (!id) return;
+app.post('/api/settings/language', requireAuthActive, (req, res) => {
   const { language } = req.body;
-  const result = setLanguage(id, language);
+  const result = setLanguage(req.telegramId, language);
   if (result.error) return res.status(400).json(result);
-  const user = getUser(id);
+  const user = getUser(req.telegramId);
   res.json({ user: sanitizeUser(user) });
 });
 
 function getPublicSettings() {
   return {
     depositAddress: process.env.DEPOSIT_ADDRESS,
-    depositRateMn: Number(process.env.DEPOSIT_RATE_MN || 1000),
-    minWithdrawGram: Number(process.env.MIN_WITHDRAW_GRAM || 0.001),
-    dailyMineRate: Number(process.env.DAILY_MINE_GRAM_PER_1000_MN || process.env.DAILY_MINE_GRAM_PER_100_MN || 0.04),
+    depositRateMn: cfg('deposit_rate_mn', 'DEPOSIT_RATE_MN', 1000),
+    minWithdrawGram: cfg('min_withdraw_gram', 'MIN_WITHDRAW_GRAM', 0.001),
+    dailyMineRate: cfg('daily_mine_rate', 'DAILY_MINE_GRAM_PER_1000_MN', 0.04),
     dailyMinePerMn: 1000,
-    referralBonus: Number(process.env.REFERRAL_BONUS_MN || 50),
-    referralPercent: Number(process.env.REFERRAL_PERCENT || 5),
+    referralBonus: cfg('referral_bonus_mn', 'REFERRAL_BONUS_MN', 50),
+    referralPercent: cfg('referral_percent', 'REFERRAL_PERCENT', 5),
     minPromoMn: MIN_USER_PROMO_MN,
     minPromoUses: MIN_USER_PROMO_USES,
     botUsername: 'Minexnbot',
@@ -176,66 +265,58 @@ function sanitizeUser(u) {
   };
 }
 
-app.get('/api/user', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  const user = getUser(id);
+app.get('/api/user', requireAuth, (req, res) => {
+  const user = getUser(req.telegramId);
   if (!user) return res.status(404).json({ error: 'Not found' });
-  res.json({ user: sanitizeUser(user), isAdmin: isAdmin(id), settings: getPublicSettings() });
+  res.json({ user: sanitizeUser(user), isAdmin: isAdmin(req.telegramId), settings: getPublicSettings() });
 });
 
-app.post('/api/mine', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  const result = claimDailyMine(id);
+app.post('/api/mine', requireAuthActive, (req, res) => {
+  const result = claimDailyMine(req.telegramId);
   if (result.error) return res.status(400).json(result);
-  const user = getUser(id);
+  const user = getUser(req.telegramId);
   res.json({ ...result, user: sanitizeUser(user) });
 });
 
-app.post('/api/wallet/connect', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
+app.post('/api/wallet/connect', requireAuthActive, (req, res) => {
   const { address } = req.body;
-  if (!address) return res.status(400).json({ error: 'Address required' });
-  setWallet(id, address);
-  const user = getUser(id);
+  if (!address || !isValidTonAddress(address)) {
+    return res.status(400).json({ error: 'Invalid TON wallet address' });
+  }
+  setWallet(req.telegramId, address.trim());
+  const user = getUser(req.telegramId);
   res.json({ user: sanitizeUser(user) });
 });
 
-app.post('/api/wallet/disconnect', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  setWallet(id, null);
-  const user = getUser(id);
+app.post('/api/wallet/disconnect', requireAuthActive, (req, res) => {
+  setWallet(req.telegramId, null);
+  const user = getUser(req.telegramId);
   res.json({ user: sanitizeUser(user) });
 });
 
-app.post('/api/withdraw', async (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  const { amount } = req.body;
-  const result = requestWithdraw(id, Number(amount));
+app.post('/api/withdraw', withdrawLimiter, requireAuthActive, async (req, res) => {
+  const amount = parsePositiveAmount(req.body?.amount);
+  if (!amount) return res.status(400).json({ error: 'Invalid amount' });
+
+  const result = requestWithdraw(req.telegramId, amount);
   if (result.error) return res.status(400).json(result);
 
   try {
     await sendTon(result.wallet, result.amount, '@Minexnbot');
     completeWithdraw(result.id, 'auto', 'completed');
-    await notifyWithdraw(id, result.amount, true);
-    const user = getUser(id);
+    await notifyWithdraw(req.telegramId, result.amount, true);
+    const user = getUser(req.telegramId);
     res.json({ success: true, user: sanitizeUser(user) });
   } catch (e) {
     failWithdraw(result.id);
-    await notifyWithdraw(id, result.amount, false, e.message);
-    res.status(500).json({ error: e.message });
+    await notifyWithdraw(req.telegramId, result.amount, false, e.message);
+    res.status(500).json({ error: safeErr(e, 'Withdrawal failed') });
   }
 });
 
-app.get('/api/referrals', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  const refs = getReferrals(id);
-  const stats = getReferralStats(id);
+app.get('/api/referrals', requireAuthActive, (req, res) => {
+  const refs = getReferrals(req.telegramId);
+  const stats = getReferralStats(req.telegramId);
   res.json({
     referrals: refs.map(r => ({
       telegramId: r.telegram_id,
@@ -244,55 +325,55 @@ app.get('/api/referrals', (req, res) => {
       mnBalance: r.mn_balance
     })),
     stats,
-    link: `https://t.me/Minexnbot?start=ref${id}`
+    link: `https://t.me/Minexnbot?start=ref${req.telegramId}`
   });
 });
 
-app.post('/api/promo/use', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
+app.post('/api/promo/use', promoLimiter, requireAuthActive, (req, res) => {
   const { code } = req.body;
-  const result = usePromo(id, code);
+  if (!isValidPromoCode(code)) return res.status(400).json({ error: 'Invalid promo code' });
+  const result = usePromo(req.telegramId, normalizePromoCode(code));
   if (result.error) return res.status(400).json(result);
-  const user = getUser(id);
+  const user = getUser(req.telegramId);
   res.json({ ...result, user: sanitizeUser(user) });
 });
 
-app.post('/api/promo/create', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
+app.post('/api/promo/create', requireAuthActive, (req, res) => {
   const { code, rewardMn, maxUses } = req.body;
-  if (!code || !rewardMn || !maxUses) return res.status(400).json({ error: 'Missing fields' });
-  const result = createUserPromo(id, code, Number(rewardMn), Number(maxUses));
+  if (!isValidPromoCode(code)) return res.status(400).json({ error: 'Invalid promo code' });
+  const mn = Number(rewardMn);
+  const uses = Number(maxUses);
+  if (!Number.isFinite(mn) || !Number.isFinite(uses)) {
+    return res.status(400).json({ error: 'Missing fields' });
+  }
+  const result = createUserPromo(req.telegramId, normalizePromoCode(code), mn, uses);
   if (result.error) return res.status(400).json(result);
-  const user = getUser(id);
-  const promos = getUserPromos(id);
+  const user = getUser(req.telegramId);
+  const promos = getUserPromos(req.telegramId);
   res.json({ ...result, user: sanitizeUser(user), promos });
 });
 
-app.get('/api/promo/my', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  res.json({ promos: getUserPromos(id) });
+app.get('/api/promo/my', requireAuthActive, (req, res) => {
+  res.json({ promos: getUserPromos(req.telegramId) });
 });
 
-app.get('/api/tasks', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  res.json({ tasks: getTasksForUser(id) });
+app.get('/api/tasks', requireAuthActive, (req, res) => {
+  res.json({ tasks: getTasksForUser(req.telegramId) });
 });
 
-app.post('/api/tasks/complete', async (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
-  const task = getTask(req.body.taskId);
+app.post('/api/tasks/complete', requireAuthActive, async (req, res) => {
+  const taskId = Number(req.body?.taskId);
+  if (!Number.isInteger(taskId) || taskId <= 0) {
+    return res.status(400).json({ error: 'Invalid task' });
+  }
+  const task = getTask(taskId);
   if (!task) return res.status(404).json({ error: 'Task not found' });
 
   const verifyTypes = ['channel', 'group'];
   if (task.verify && verifyTypes.includes(task.type)) {
     const chat = task.chat_id || task.url;
     if (!chat) return res.status(400).json({ error: 'Task misconfigured' });
-    const ok = await checkChannelMembership(id, chat);
+    const ok = await checkChannelMembership(req.telegramId, chat);
     if (!ok) {
       return res.status(400).json({
         error: 'Not verified — join then press Verify again',
@@ -301,20 +382,18 @@ app.post('/api/tasks/complete', async (req, res) => {
     }
   }
 
-  const result = completeTask(id, req.body.taskId);
+  const result = completeTask(req.telegramId, taskId);
   if (result.error) return res.status(400).json(result);
-  const user = getUser(id);
+  const user = getUser(req.telegramId);
   res.json({ ...result, user: sanitizeUser(user) });
 });
 
-app.get('/api/channels', async (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!id) return res.status(401).json({ error: 'Unauthorized' });
+app.get('/api/channels', requireAuthActive, async (req, res) => {
   const channels = getChannels();
   const checks = await Promise.all(
     channels.map(async ch => ({
       ...ch,
-      subscribed: await checkChannelMembership(id, ch.username)
+      subscribed: await checkChannelMembership(req.telegramId, ch.username)
     }))
   );
   const allSubscribed = checks.length === 0 || checks.every(c => c.subscribed);
@@ -322,76 +401,66 @@ app.get('/api/channels', async (req, res) => {
 });
 
 // Admin routes
-app.get('/api/admin/stats', async (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.get('/api/admin/stats', requireAdmin, async (req, res) => {
   const stats = getStats();
   const hotBalance = await getWalletBalance();
   res.json({ stats, hotBalance, settings: getPublicSettings() });
 });
 
-app.post('/api/admin/broadcast', async (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
-  const { text } = req.body;
+app.post('/api/admin/broadcast', requireAdmin, async (req, res) => {
+  const text = sanitizeBroadcastText(req.body?.text);
+  if (!text) return res.status(400).json({ error: 'Invalid broadcast text' });
   const { db } = await import('./db.js');
-  const users = db.prepare('SELECT telegram_id FROM users').all();
+  const users = db.prepare('SELECT telegram_id FROM users WHERE banned = 0').all();
   await broadcast(text, users.map(u => u.telegram_id));
   res.json({ sent: users.length });
 });
 
-app.get('/api/admin/channels', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.get('/api/admin/channels', requireAdmin, (req, res) => {
   res.json({ channels: getChannels() });
 });
 
-app.post('/api/admin/channels', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/channels', requireAdmin, (req, res) => {
   const { title, username, url } = req.body;
+  if (!title || !url) return res.status(400).json({ error: 'Title and URL required' });
   addChannel(title, username, url);
   res.json({ channels: getChannels() });
 });
 
-app.delete('/api/admin/channels/:id', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.delete('/api/admin/channels/:id', requireAdmin, (req, res) => {
   deleteChannel(req.params.id);
   res.json({ channels: getChannels() });
 });
 
-app.get('/api/admin/promos', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.get('/api/admin/promos', requireAdmin, (req, res) => {
   res.json({ promos: getAllPromos() });
 });
 
-app.post('/api/admin/promos', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/promos', requireAdmin, (req, res) => {
   const { code, rewardMn, rewardGram, maxUses } = req.body;
-  const result = createAdminPromo(code, Number(rewardMn || 0), Number(rewardGram || 0), Number(maxUses));
+  if (!isValidPromoCode(code)) return res.status(400).json({ error: 'Invalid promo code' });
+  const uses = Number(maxUses);
+  if (!Number.isFinite(uses) || uses <= 0) return res.status(400).json({ error: 'Invalid max uses' });
+  const result = createAdminPromo(
+    normalizePromoCode(code),
+    Number(rewardMn || 0),
+    Number(rewardGram || 0),
+    uses
+  );
   if (result.error) return res.status(400).json(result);
   res.json({ promos: getAllPromos() });
 });
 
-app.delete('/api/admin/promos/:id', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.delete('/api/admin/promos/:id', requireAdmin, (req, res) => {
   deletePromo(req.params.id);
   res.json({ promos: getAllPromos() });
 });
 
-app.get('/api/admin/tasks', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.get('/api/admin/tasks', requireAdmin, (req, res) => {
   res.json({ tasks: getAllTasks() });
 });
 
-app.post('/api/admin/tasks', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/tasks', requireAdmin, (req, res) => {
   const { title, description, rewardMn, rewardGram, type, url, chatId, verify } = req.body;
   if (!title) return res.status(400).json({ error: 'Title required' });
   addTask(
@@ -407,75 +476,72 @@ app.post('/api/admin/tasks', (req, res) => {
   res.json({ tasks: getAllTasks() });
 });
 
-app.delete('/api/admin/tasks/:id', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.delete('/api/admin/tasks/:id', requireAdmin, (req, res) => {
   deleteTask(req.params.id);
   res.json({ tasks: getAllTasks() });
 });
 
-app.get('/api/admin/deposits', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.get('/api/admin/deposits', requireAdmin, (req, res) => {
   res.json({ deposits: getDeposits() });
 });
 
-app.get('/api/admin/withdrawals', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.get('/api/admin/withdrawals', requireAdmin, (req, res) => {
   res.json({ withdrawals: getAllWithdrawals() });
 });
 
-app.get('/api/admin/users', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.get('/api/admin/users', requireAdmin, (req, res) => {
   const q = req.query.q || '';
   const users = q ? searchUsers(q, 100) : getAllUsers(100);
   res.json({ users: users.map(sanitizeAdminUser) });
 });
 
-app.post('/api/admin/users/ban', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/users/ban', requireAdmin, (req, res) => {
   const { telegramId } = req.body;
   if (!telegramId) return res.status(400).json({ error: 'telegramId required' });
   banUser(telegramId);
   res.json({ success: true, user: sanitizeAdminUser(getUser(telegramId)) });
 });
 
-app.post('/api/admin/users/unban', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/users/unban', requireAdmin, (req, res) => {
   const { telegramId } = req.body;
   if (!telegramId) return res.status(400).json({ error: 'telegramId required' });
   unbanUser(telegramId);
   res.json({ success: true, user: sanitizeAdminUser(getUser(telegramId)) });
 });
 
-app.post('/api/admin/users/balance', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/users/balance', requireAdmin, (req, res) => {
   const { telegramId, mnDelta, gramDelta } = req.body;
   const result = adjustBalance(telegramId, mnDelta, gramDelta);
   if (result.error) return res.status(400).json(result);
   res.json({ success: true, user: sanitizeAdminUser(getUser(telegramId)) });
 });
 
-app.post('/api/admin/settings', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/settings', requireAdmin, (req, res) => {
   const { depositRateMn, minWithdrawGram, dailyMineRate, referralBonus, referralPercent } = req.body;
-  if (depositRateMn) process.env.DEPOSIT_RATE_MN = String(depositRateMn);
-  if (minWithdrawGram) process.env.MIN_WITHDRAW_GRAM = String(minWithdrawGram);
-  if (dailyMineRate) process.env.DAILY_MINE_GRAM_PER_1000_MN = String(dailyMineRate);
-  if (referralBonus) process.env.REFERRAL_BONUS_MN = String(referralBonus);
-  if (referralPercent) process.env.REFERRAL_PERCENT = String(referralPercent);
+  if (depositRateMn) {
+    persistSetting('deposit_rate_mn', depositRateMn);
+    process.env.DEPOSIT_RATE_MN = String(depositRateMn);
+  }
+  if (minWithdrawGram) {
+    persistSetting('min_withdraw_gram', minWithdrawGram);
+    process.env.MIN_WITHDRAW_GRAM = String(minWithdrawGram);
+  }
+  if (dailyMineRate) {
+    persistSetting('daily_mine_rate', dailyMineRate);
+    process.env.DAILY_MINE_GRAM_PER_1000_MN = String(dailyMineRate);
+  }
+  if (referralBonus) {
+    persistSetting('referral_bonus_mn', referralBonus);
+    process.env.REFERRAL_BONUS_MN = String(referralBonus);
+  }
+  if (referralPercent) {
+    persistSetting('referral_percent', referralPercent);
+    process.env.REFERRAL_PERCENT = String(referralPercent);
+  }
   res.json({ settings: getPublicSettings() });
 });
 
-app.post('/api/admin/adsgram', (req, res) => {
-  const id = verifyTelegramUser(req);
-  if (!isAdmin(id)) return res.status(403).json({ error: 'Forbidden' });
+app.post('/api/admin/adsgram', requireAdmin, (req, res) => {
   const enabled = Boolean(req.body?.enabled);
   setSetting('adsgram_enabled', enabled ? '1' : '0');
   res.json({ settings: getPublicSettings(), adsgramEnabled: enabled });
@@ -483,10 +549,8 @@ app.post('/api/admin/adsgram', (req, res) => {
 
 const frontendDist = join(__dirname, '../frontend/dist');
 
-function webAppBaseFromRequest(req) {
-  const fromEnv = normalizeWebAppUrl(process.env.WEBAPP_URL);
-  if (fromEnv) return fromEnv;
-  return `${req.protocol}://${req.get('host')}`;
+function getManifestBase() {
+  return normalizeWebAppUrl(process.env.WEBAPP_URL) || '';
 }
 
 function writeTonConnectManifest(baseUrl) {
@@ -503,7 +567,8 @@ function writeTonConnectManifest(baseUrl) {
 }
 
 app.get('/tonconnect-manifest.json', (req, res) => {
-  const base = webAppBaseFromRequest(req);
+  const base = getManifestBase();
+  if (!base) return res.status(503).json({ error: 'App URL not configured' });
   res.json({
     url: base,
     name: 'Minex',
@@ -522,11 +587,18 @@ app.get('*', (req, res) => {
 });
 
 async function start() {
+  loadPersistedSettings();
+  if (!process.env.WEBHOOK_SECRET) {
+    const saved = getSetting('webhook_secret', '');
+    if (saved) process.env.WEBHOOK_SECRET = saved;
+    else ensureWebhookSecret();
+  }
+
   await initTon();
   setDepositNotifier(notifyDeposit);
   startDepositMonitor();
 
-  const server = app.listen(PORT, async () => {
+  app.listen(PORT, async () => {
     console.log(`Minex server on port ${PORT}`);
 
     let webAppUrl = normalizeWebAppUrl(process.env.WEBAPP_URL);
