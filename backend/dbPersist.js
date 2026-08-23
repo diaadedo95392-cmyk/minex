@@ -1,6 +1,7 @@
 import { head, put } from '@vercel/blob';
 import { writeFileSync, existsSync, statSync } from 'fs';
 import { createReadStream } from 'fs';
+import { discoverBlobEnv, hasBlobCredentials, getBlobCredentialMode } from './blobEnv.js';
 
 const BLOB_PATHNAME = 'minex-db/minex.db';
 const BACKUP_PATHNAME = 'minex-db/backups/latest.db';
@@ -31,8 +32,10 @@ export function isCloudDbReady() {
 }
 
 export function getPersistStatus() {
+  discoverBlobEnv();
   return {
-    hasBlobToken: !!(process.env.VERCEL && process.env.BLOB_READ_WRITE_TOKEN),
+    hasBlobToken: hasBlobCredentials(),
+    blobMode: getBlobCredentialMode(),
     cloudRestoreOk,
     cloudBlobExists,
     syncEnabled,
@@ -82,7 +85,7 @@ async function tryLoadPath(pathname, targetPath) {
 }
 
 export async function loadDbFromBlob(targetPath) {
-  if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!hasBlobCredentials()) {
     return { loaded: false, existed: false };
   }
 
@@ -139,7 +142,7 @@ export async function loadDbFromBlob(targetPath) {
 }
 
 export function enableBlobSyncAfterFirstWrite() {
-  if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  if (!hasBlobCredentials()) return;
   if (blobSyncAllowed) return;
   blobSyncAllowed = true;
   scheduleDbSync();
@@ -147,7 +150,7 @@ export function enableBlobSyncAfterFirstWrite() {
 
 export function scheduleDbSync() {
   if (!blobSyncAllowed) return;
-  if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN || !dbFilePath || !syncEnabled) return;
+  if (!hasBlobCredentials() || !dbFilePath || !syncEnabled) return;
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
     syncDbToBlob().catch(e => console.error('DB blob sync:', e.message));
@@ -156,7 +159,7 @@ export function scheduleDbSync() {
 
 export async function syncDbToBlob() {
   if (!blobSyncAllowed) return;
-  if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN || !dbFilePath || !syncEnabled) return;
+  if (!hasBlobCredentials() || !dbFilePath || !syncEnabled) return;
   if (!existsSync(dbFilePath)) return;
 
   const localSize = statSync(dbFilePath).size;
@@ -210,7 +213,7 @@ export async function syncDbToBlob() {
 }
 
 export function hookDbPersist(database) {
-  if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  if (!hasBlobCredentials()) return;
 
   const originalPrepare = database.prepare.bind(database);
   const originalExec = database.exec.bind(database);

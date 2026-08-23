@@ -64,7 +64,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 | `REFERRAL_PERCENT` | `5` |
 | `DAILY_MINE_GRAM_PER_1000_MN` | `0.04` |
 | `NEWS_CHANNEL_URL` | `https://t.me/Minexaa` |
-| `BLOB_READ_WRITE_TOKEN` | **Required on Vercel** — Vercel Dashboard → Storage → Blob → create store → copy token |
+| `BLOB_READ_WRITE_TOKEN` | **Required for persistence** — auto-added when you create/connect a Blob store. On Vercel you can also use **Connect to Project** (`BLOB_STORE_ID` + OIDC). Check `/api/health` → `cloud.backed` must be `true`. |
 | `BOT_USERNAME` | `Minexnbot` (optional, for referral link validation) |
 
 3. After first deploy, set `WEBAPP_URL` to your Vercel URL and **redeploy**

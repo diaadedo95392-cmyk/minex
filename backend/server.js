@@ -53,6 +53,7 @@ import {
   initDatabase
 } from './db.js';
 import { getPersistStatus } from './dbPersist.js';
+import { discoverBlobEnv } from './blobEnv.js';
 import {
   getUserIdFromInitData,
   getReferrerFromInitData,
@@ -158,6 +159,7 @@ async function ensureBotConfigured() {
 
 export async function initializeApp() {
   if (appReady) return;
+  discoverBlobEnv();
   try {
     await initDatabase();
   } catch (e) {
@@ -196,6 +198,7 @@ app.get('/api/health', async (_, res) => {
       users: persist.users,
       cloud: {
         backed: persist.hasBlobToken,
+        mode: persist.blobMode,
         restored: persist.sessionLoadedFromCloud,
         blobExists: persist.cloudBlobExists,
         syncReady: persist.blobSyncAllowed
