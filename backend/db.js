@@ -4,17 +4,17 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { mkdirSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
+import { loadDbFromBlob, setDbFilePath, hookDbPersist } from './dbPersist.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.VERCEL
   ? join(tmpdir(), 'minex-data')
   : join(__dirname, 'data');
-if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
 
-const db = new Database(join(dataDir, 'minex.db'));
-db.pragma('journal_mode = WAL');
+let _db = null;
+let dbReady = false;
 
-db.exec(`
+const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     telegram_id TEXT PRIMARY KEY,
     username TEXT,
@@ -104,7 +104,40 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS processed_tx (
     tx_hash TEXT PRIMARY KEY
   );
-`);
+
+  CREATE TABLE IF NOT EXISTS referral_earnings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    referrer_id TEXT,
+    from_user_id TEXT,
+    reward_mn REAL DEFAULT 0,
+    reward_gram REAL DEFAULT 0,
+    type TEXT,
+    created_at INTEGER DEFAULT (strftime('%s','now'))
+  );
+`;
+
+const db = new Proxy({}, {
+  get(_, prop) {
+    if (!_db) throw new Error('Database not initialized');
+    const val = _db[prop];
+    if (typeof val === 'function') return val.bind(_db);
+    return val;
+  }
+});
+
+export async function initDatabase() {
+  if (dbReady) return;
+  if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
+  const dbPath = join(dataDir, 'minex.db');
+  setDbFilePath(dbPath);
+  await loadDbFromBlob(dbPath);
+  _db = new Database(dbPath);
+  _db.pragma('journal_mode = WAL');
+  hookDbPersist(_db);
+  _db.exec(SCHEMA);
+  migrateUserColumns();
+  dbReady = true;
+}
 
 function genMemo() {
   return 'MX' + randomBytes(5).toString('hex').toUpperCase().slice(0, 10);
@@ -124,7 +157,6 @@ function migrateUserColumns() {
   if (!cols.includes('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT DEFAULT 'en'");
   if (!cols.includes('banned')) db.exec('ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0');
 }
-migrateUserColumns();
 
 function getOrCreateUser(telegramId, data = {}) {
   let user = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(String(telegramId));
@@ -177,19 +209,6 @@ function getReferralStats(userId) {
   ).get(String(userId));
   return { count: refs.length, earnedMn: totalEarned?.mn || 0, earnedGram: totalEarned?.gram || 0 };
 }
-
-// referral earnings log
-db.exec(`
-  CREATE TABLE IF NOT EXISTS referral_earnings (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    referrer_id TEXT,
-    from_user_id TEXT,
-    reward_mn REAL DEFAULT 0,
-    reward_gram REAL DEFAULT 0,
-    type TEXT,
-    created_at INTEGER DEFAULT (strftime('%s','now'))
-  );
-`);
 
 function logReferralEarning(referrerId, fromUserId, mn, gram, type) {
   db.prepare(

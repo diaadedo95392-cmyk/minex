@@ -53,6 +53,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 | `DEPOSIT_ADDRESS` | TON deposit address |
 | `WALLET_MNEMONIC` | Hot wallet mnemonic |
 | `TON_RPC` | `https://toncenter.com/api/v2/jsonRPC` |
+| `TON_API_KEY` | Free API key from [toncenter.com](https://toncenter.com) — **required for withdrawals** (avoids 429 errors) |
 | `DEPOSIT_RATE_MN` | `1000` |
 | `MIN_WITHDRAW_GRAM` | `0.001` |
 | `REFERRAL_BONUS_MN` | `5` |
@@ -64,7 +65,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 4. Open the app as admin → call **GET `/api/setup`** once (or send `/start` to bot) to register webhook
 5. Update BotFather Mini App URL + Adsgram Web App URL to the Vercel domain
 
-**Note:** Vercel uses ephemeral storage for SQLite (`/tmp`). For heavy production traffic, migrate to [Turso](https://turso.tech) or a VPS. On Vercel Hobby, deposits are checked **once daily** via Cron (upgrade to Pro for more frequent checks).
+**Note:** Vercel uses ephemeral `/tmp` by default. The app **syncs SQLite to Vercel Blob** when `BLOB_READ_WRITE_TOKEN` is set (create a Blob store in Vercel → Storage). Without Blob, data resets on redeploy / new instances. On Vercel Hobby, deposits are checked **once daily** via Cron (upgrade to Pro for more frequent checks).
 
 ## Security
 

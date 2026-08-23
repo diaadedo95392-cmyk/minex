@@ -48,7 +48,8 @@ import {
   getAllWithdrawals,
   sanitizeAdminUser,
   getSetting,
-  setSetting
+  setSetting,
+  initDatabase
 } from './db.js';
 import {
   getUserIdFromInitData,
@@ -66,7 +67,8 @@ import {
   initTon,
   getWalletBalance,
   sendTon,
-  wallet
+  wallet,
+  formatTonError
 } from './ton.js';
 import {
   initBot,
@@ -151,13 +153,18 @@ async function ensureBotConfigured() {
 
 export async function initializeApp() {
   if (appReady) return;
+  await initDatabase();
   loadPersistedSettings();
   if (!process.env.WEBHOOK_SECRET) {
     const saved = getSetting('webhook_secret', '');
     if (saved) process.env.WEBHOOK_SECRET = saved;
     else if (!process.env.VERCEL) ensureWebhookSecret();
   }
-  await initTon();
+  try {
+    await initTon();
+  } catch (e) {
+    console.error('TON init error:', e.message);
+  }
   setDepositNotifier(notifyDeposit);
   if (!process.env.VERCEL) startDepositMonitor();
   if (process.env.WEBAPP_URL) {
@@ -376,8 +383,9 @@ app.post('/api/withdraw', withdrawLimiter, requireAuthActive, async (req, res) =
     res.json({ success: true, user: sanitizeUser(user) });
   } catch (e) {
     failWithdraw(result.id);
-    await notifyWithdraw(req.telegramId, result.amount, false, e.message);
-    res.status(500).json({ error: safeErr(e, 'Withdrawal failed') });
+    const tonErr = formatTonError(e);
+    await notifyWithdraw(req.telegramId, result.amount, false, tonErr);
+    res.status(500).json({ error: tonErr });
   }
 });
 
