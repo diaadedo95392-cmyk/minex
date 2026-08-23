@@ -296,7 +296,10 @@ function withdrawNotifyChannelId() {
 
 export async function notifyWithdrawChannel({ userId, username, firstName, amount, wallet, requestId }) {
   const chatId = withdrawNotifyChannelId();
-  if (!chatId) return;
+  if (!chatId) {
+    console.warn('Withdraw channel notify skipped: WITHDRAW_NOTIFY_CHANNEL empty');
+    return;
+  }
   const name = firstName || 'User';
   const uname = username ? `@${username}` : 'no username';
   const text =
@@ -307,6 +310,7 @@ export async function notifyWithdrawChannel({ userId, username, firstName, amoun
     `📬 <b>عنوان السحب:</b>\n<code>${wallet}</code>\n` +
     `📋 طلب #${requestId}\n\n` +
     `done ${pe('check')}`;
+  console.log('Withdraw channel notify →', chatId);
   await sendMessage(chatId, text);
 }
 

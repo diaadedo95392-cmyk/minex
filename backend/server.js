@@ -90,6 +90,8 @@ import {
 } from './bot.js';
 import { startDepositMonitor, setDepositNotifier, checkDeposits } from './depositMonitor.js';
 
+const APP_VERSION = '1.0.2';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const frontendDist = join(__dirname, '../frontend/dist');
 const app = express();
@@ -198,6 +200,8 @@ app.get('/api/health', async (_, res) => {
     const persist = getPersistStatus();
     res.json({
       ok: true,
+      version: APP_VERSION,
+      commit: process.env.VERCEL_GIT_COMMIT_SHA || 'local',
       users: persist.users,
       cloud: {
         backed: persist.hasBlobToken,
@@ -681,6 +685,7 @@ app.post('/api/admin/withdrawals/:id/complete', requireAdmin, async (req, res) =
   const txHash = String(req.body?.txHash || 'manual').trim() || 'manual';
   completeWithdraw(id, txHash, 'completed');
   const user = getUser(w.user_id);
+  let notifyError = '';
   try {
     await notifyWithdraw(w.user_id, w.amount_gram, true);
     await notifyWithdrawChannel({
@@ -692,9 +697,10 @@ app.post('/api/admin/withdrawals/:id/complete', requireAdmin, async (req, res) =
       requestId: id
     });
   } catch (e) {
-    console.error('Withdraw complete notify error:', e.message);
+    notifyError = e.message;
+    console.error('Withdraw complete notify error:', notifyError);
   }
-  res.json({ ok: true, withdrawals: getAllWithdrawals() });
+  res.json({ ok: true, notifyError, withdrawals: getAllWithdrawals() });
 });
 
 app.post('/api/admin/withdrawals/:id/reject', requireAdmin, async (req, res) => {
