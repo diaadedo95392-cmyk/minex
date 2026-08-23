@@ -3,7 +3,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { mkdirSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
-import { loadDbFromBlob, setDbFilePath, hookDbPersist, scheduleDbSync } from './dbPersist.js';
+import { loadDbFromBlob, setDbFilePath, hookDbPersist, setUserCountFn, setBlobSyncAllowed, enableBlobSyncAfterFirstWrite } from './dbPersist.js';
 import { normalizeTonWalletAddress } from './validate.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -143,9 +143,22 @@ export async function initDatabase() {
   _db.exec(SCHEMA);
   migrateUserColumns();
   migrateTaskColumns();
-  if (process.env.VERCEL && process.env.BLOB_READ_WRITE_TOKEN) {
-    scheduleDbSync();
+
+  setUserCountFn(() => {
+    try {
+      return _db.prepare('SELECT COUNT(*) as c FROM users').get().c;
+    } catch {
+      return 0;
+    }
+  });
+
+  if (blob.loaded || blob.fromBackup) {
+    setBlobSyncAllowed(true);
+  } else if (!blob.existed) {
+    const userCount = _db.prepare('SELECT COUNT(*) as c FROM users').get().c;
+    if (userCount > 0) setBlobSyncAllowed(true);
   }
+
   dbReady = true;
 }
 
@@ -197,6 +210,7 @@ function getOrCreateUser(telegramId, data = {}) {
       memo,
       referrerId
     );
+    enableBlobSyncAfterFirstWrite();
     user = db.prepare('SELECT * FROM users WHERE telegram_id = ?').get(String(telegramId));
 
     if (referrerId) {

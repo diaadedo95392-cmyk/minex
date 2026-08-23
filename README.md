@@ -71,7 +71,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 4. Open the app as admin → call **GET `/api/setup`** once (or send `/start` to bot) to register webhook
 5. Update BotFather Mini App URL + Adsgram Web App URL to the Vercel domain
 
-**Note:** Vercel uses ephemeral `/tmp` by default. **You must set `BLOB_READ_WRITE_TOKEN`** so user balances and data persist across deploys. The app loads SQLite from Vercel Blob on cold start and syncs after every change. Without Blob, data resets on redeploy. On Vercel Hobby, deposits are checked **once daily** via Cron.
+**Note:** Vercel uses ephemeral `/tmp` by default. **You must set `BLOB_READ_WRITE_TOKEN` in Production** (not only Preview) so balances persist across deploys. Steps: Vercel → Storage → Blob → Connect to Project → copy token → Settings → Environment Variables → Production → paste → **Redeploy**. The app loads SQLite from Blob on cold start and keeps an automatic backup copy. Without Blob, data resets on every redeploy. Check **`GET /api/health`** after deploy — `cloud.restored` should be `true` once users exist. On Vercel Hobby, deposits are checked **once daily** via Cron.
 
 ## Security
 

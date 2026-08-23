@@ -52,6 +52,7 @@ import {
   setSetting,
   initDatabase
 } from './db.js';
+import { getPersistStatus } from './dbPersist.js';
 import {
   getUserIdFromInitData,
   getReferrerFromInitData,
@@ -186,7 +187,24 @@ export async function initializeApp() {
   appReady = true;
 }
 
-app.get('/api/health', (_, res) => res.json({ ok: true }));
+app.get('/api/health', async (_, res) => {
+  try {
+    await initializeApp();
+    const persist = getPersistStatus();
+    res.json({
+      ok: true,
+      users: persist.users,
+      cloud: {
+        backed: persist.hasBlobToken,
+        restored: persist.sessionLoadedFromCloud,
+        blobExists: persist.cloudBlobExists,
+        syncReady: persist.blobSyncAllowed
+      }
+    });
+  } catch (e) {
+    res.status(503).json({ ok: false, error: 'starting' });
+  }
+});
 
 if (process.env.VERCEL) {
   app.use(async (req, res, next) => {

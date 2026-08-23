@@ -1,36 +1,84 @@
 import { head, put } from '@vercel/blob';
-import { readFileSync, writeFileSync, existsSync, statSync } from 'fs';
+import { writeFileSync, existsSync, statSync } from 'fs';
 import { createReadStream } from 'fs';
 
 const BLOB_PATHNAME = 'minex-db/minex.db';
-const MIN_DB_BYTES = 4096;
+const BACKUP_PATHNAME = 'minex-db/backups/latest.db';
+const MIN_DB_BYTES = 8192;
 let syncTimer = null;
 let dbFilePath = '';
 let cloudBlobExists = false;
 let cloudRestoreOk = false;
 let syncEnabled = false;
+let blobSyncAllowed = false;
+let sessionLoadedFromCloud = false;
+let userCountFn = () => 0;
 
 export function setDbFilePath(path) {
   dbFilePath = path;
+}
+
+export function setUserCountFn(fn) {
+  userCountFn = fn;
+}
+
+export function setBlobSyncAllowed(allowed) {
+  blobSyncAllowed = allowed;
 }
 
 export function isCloudDbReady() {
   return cloudRestoreOk || syncEnabled;
 }
 
-async function headBlob(retries = 3) {
+export function getPersistStatus() {
+  return {
+    hasBlobToken: !!(process.env.VERCEL && process.env.BLOB_READ_WRITE_TOKEN),
+    cloudRestoreOk,
+    cloudBlobExists,
+    syncEnabled,
+    blobSyncAllowed,
+    sessionLoadedFromCloud,
+    dbPath: dbFilePath ? existsSync(dbFilePath) : false,
+    localBytes: dbFilePath && existsSync(dbFilePath) ? statSync(dbFilePath).size : 0,
+    users: userCountFn()
+  };
+}
+
+async function headPath(pathname, retries = 5) {
   for (let i = 0; i < retries; i++) {
     try {
       return await Promise.race([
-        head(BLOB_PATHNAME),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('blob head timeout')), 12000))
+        head(pathname),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('blob head timeout')), 15000))
       ]);
     } catch (e) {
       if (i >= retries - 1) throw e;
-      await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+      await new Promise(r => setTimeout(r, 2000 * (i + 1)));
     }
   }
   return null;
+}
+
+async function downloadBlobToFile(meta, targetPath) {
+  const res = await fetch(meta.url);
+  if (!res.ok) {
+    throw new Error(`Blob download failed (${res.status})`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < MIN_DB_BYTES) {
+    throw new Error('Cloud database file is too small — refusing empty overwrite');
+  }
+  writeFileSync(targetPath, buf);
+  return buf.length;
+}
+
+async function tryLoadPath(pathname, targetPath) {
+  const meta = await headPath(pathname);
+  if (!meta?.url) return { loaded: false, existed: false };
+
+  const bytes = await downloadBlobToFile(meta, targetPath);
+  console.log(`Loaded database from blob ${pathname}`, bytes, 'bytes');
+  return { loaded: true, existed: true, bytes, pathname };
 }
 
 export async function loadDbFromBlob(targetPath) {
@@ -38,57 +86,107 @@ export async function loadDbFromBlob(targetPath) {
     return { loaded: false, existed: false };
   }
 
+  syncEnabled = true;
+
   try {
-    const meta = await headBlob();
-    if (!meta?.url) {
-      cloudBlobExists = false;
-      syncEnabled = true;
-      return { loaded: false, existed: false };
+    let mainMeta = null;
+    try {
+      mainMeta = await headPath(BLOB_PATHNAME);
+    } catch (e) {
+      console.error('Blob head main failed:', e.message);
+      throw new Error('Could not reach cloud database — retry in a minute');
     }
 
-    cloudBlobExists = true;
+    if (mainMeta?.url) {
+      cloudBlobExists = true;
+      try {
+        const main = await tryLoadPath(BLOB_PATHNAME, targetPath);
+        if (main.loaded) {
+          cloudRestoreOk = true;
+          sessionLoadedFromCloud = true;
+          blobSyncAllowed = true;
+          return main;
+        }
+      } catch (e) {
+        console.error('Blob main load failed:', e.message);
+      }
+    }
 
-    const res = await fetch(meta.url);
-    if (!res.ok) {
-      throw new Error(`Blob download failed (${res.status})`);
+    try {
+      const backup = await tryLoadPath(BACKUP_PATHNAME, targetPath);
+      if (backup.loaded) {
+        cloudBlobExists = true;
+        cloudRestoreOk = true;
+        sessionLoadedFromCloud = true;
+        blobSyncAllowed = true;
+        return { ...backup, fromBackup: true };
+      }
+    } catch (e) {
+      console.warn('Blob backup load failed:', e.message);
     }
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length < MIN_DB_BYTES) {
-      throw new Error('Cloud database file is too small — refusing empty overwrite');
-    }
-    writeFileSync(targetPath, buf);
-    cloudRestoreOk = true;
-    syncEnabled = true;
-    console.log('Loaded database from Vercel Blob', buf.length, 'bytes');
-    return { loaded: true, existed: true };
-  } catch (e) {
-    console.error('Blob load failed:', e.message);
-    if (cloudBlobExists) {
+
+    if (mainMeta?.url) {
       throw new Error('Could not restore database from cloud storage. Retry in a minute.');
     }
-    syncEnabled = true;
+
+    cloudBlobExists = false;
     return { loaded: false, existed: false };
+  } catch (e) {
+    if (cloudBlobExists) throw e;
+    console.error('Blob load failed:', e.message);
+    throw e;
   }
 }
 
+export function enableBlobSyncAfterFirstWrite() {
+  if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  if (blobSyncAllowed) return;
+  blobSyncAllowed = true;
+  scheduleDbSync();
+}
+
 export function scheduleDbSync() {
+  if (!blobSyncAllowed) return;
   if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN || !dbFilePath || !syncEnabled) return;
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
     syncDbToBlob().catch(e => console.error('DB blob sync:', e.message));
-  }, 800);
+  }, 1200);
 }
 
 export async function syncDbToBlob() {
+  if (!blobSyncAllowed) return;
   if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN || !dbFilePath || !syncEnabled) return;
   if (!existsSync(dbFilePath)) return;
 
+  const localSize = statSync(dbFilePath).size;
+  const userCount = userCountFn();
+
+  if (localSize < MIN_DB_BYTES && userCount === 0) {
+    console.warn('Skip blob sync — local DB empty');
+    return;
+  }
+
   try {
-    const size = statSync(dbFilePath).size;
-    if (cloudBlobExists && size < MIN_DB_BYTES) {
-      console.warn('Skip blob sync — local DB too small, would wipe cloud data');
-      return;
+    let cloudMeta = null;
+    try {
+      cloudMeta = await headPath(BLOB_PATHNAME, 2);
+    } catch {
+      cloudMeta = null;
     }
+
+    if (cloudMeta?.url) {
+      const cloudSize = Number(cloudMeta.size) || 0;
+      if (userCount === 0 && cloudSize >= MIN_DB_BYTES && !sessionLoadedFromCloud) {
+        console.error('Refusing sync — would overwrite cloud DB with empty local copy');
+        return;
+      }
+      if (cloudSize > localSize + 2048 && userCount <= 1 && !sessionLoadedFromCloud) {
+        console.error('Refusing sync — cloud DB is larger than local (possible stale instance)');
+        return;
+      }
+    }
+
     const stream = createReadStream(dbFilePath);
     await put(BLOB_PATHNAME, stream, {
       access: 'public',
@@ -97,6 +195,15 @@ export async function syncDbToBlob() {
     });
     cloudBlobExists = true;
     cloudRestoreOk = true;
+
+    if (userCount > 0) {
+      const backupStream = createReadStream(dbFilePath);
+      await put(BACKUP_PATHNAME, backupStream, {
+        access: 'public',
+        addRandomSuffix: false,
+        allowOverwrite: true
+      });
+    }
   } catch (e) {
     console.error('DB blob sync failed:', e.message);
   }
