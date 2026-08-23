@@ -3,9 +3,12 @@ import { randomBytes } from 'crypto';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { mkdirSync, existsSync } from 'fs';
+import { tmpdir } from 'os';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const dataDir = join(__dirname, 'data');
+const dataDir = process.env.VERCEL
+  ? join(tmpdir(), 'minex-data')
+  : join(__dirname, 'data');
 if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
 
 const db = new Database(join(dataDir, 'minex.db'));

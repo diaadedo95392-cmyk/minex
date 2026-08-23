@@ -2,9 +2,11 @@
   "name": "minex",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
     "build": "cd frontend && npm run build",
+    "vercel-build": "npm run build && cd backend && npm rebuild better-sqlite3",
     "dev": "cd backend && npm run dev",
     "start": "cd backend && npm start"
   }

@@ -36,6 +36,34 @@ npm start
 
 Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server start.
 
+## Deploy on Vercel
+
+1. Import the GitHub repo on [vercel.com](https://vercel.com) (or `npx vercel --prod`)
+2. Add **Environment Variables** (Production):
+
+| Variable | Value |
+|----------|--------|
+| `BOT_TOKEN` | From @BotFather |
+| `ADMIN_TELEGRAM_ID` | Your Telegram ID |
+| `WEBAPP_URL` | `https://your-project.vercel.app` |
+| `WEBHOOK_SECRET` | Random string |
+| `CRON_SECRET` | Random string (Vercel Cron auth) |
+| `DEPOSIT_ADDRESS` | TON deposit address |
+| `WALLET_MNEMONIC` | Hot wallet mnemonic |
+| `TON_RPC` | `https://toncenter.com/api/v2/jsonRPC` |
+| `DEPOSIT_RATE_MN` | `1000` |
+| `MIN_WITHDRAW_GRAM` | `0.001` |
+| `REFERRAL_BONUS_MN` | `50` |
+| `REFERRAL_PERCENT` | `5` |
+| `DAILY_MINE_GRAM_PER_1000_MN` | `0.04` |
+| `NEWS_CHANNEL_URL` | `https://t.me/Minexaa` |
+
+3. After first deploy, set `WEBAPP_URL` to your Vercel URL and **redeploy**
+4. Open the app as admin → call **GET `/api/setup`** once (or send `/start` to bot) to register webhook
+5. Update BotFather Mini App URL + Adsgram Web App URL to the Vercel domain
+
+**Note:** Vercel uses ephemeral storage for SQLite (`/tmp`). For heavy production traffic, migrate to [Turso](https://turso.tech) or a VPS. Deposits are checked every 5 minutes via Vercel Cron.
+
 ## Security
 
 - Telegram `initData` HMAC validation on all API routes

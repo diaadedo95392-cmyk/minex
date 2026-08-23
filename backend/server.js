@@ -77,9 +77,10 @@ import {
   checkChannelMembership,
   normalizeWebAppUrl
 } from './bot.js';
-import { startDepositMonitor, setDepositNotifier } from './depositMonitor.js';
+import { startDepositMonitor, setDepositNotifier, checkDeposits } from './depositMonitor.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const frontendDist = join(__dirname, '../frontend/dist');
 const app = express();
 const PORT = process.env.PORT || 3001;
 const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || '');
@@ -114,6 +115,72 @@ const promoLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 30 });
 const webhookLimiter = rateLimit({ windowMs: 60 * 1000, max: 120 });
 
 app.use('/api/', apiLimiter);
+
+let appReady = false;
+let botConfigured = false;
+
+function getManifestBase() {
+  return normalizeWebAppUrl(process.env.WEBAPP_URL) || '';
+}
+
+function writeTonConnectManifest(baseUrl) {
+  const base = normalizeWebAppUrl(baseUrl);
+  if (!base) return;
+  const manifest = {
+    url: base,
+    name: 'Minex',
+    iconUrl: `${base}/tonconnect-icon.png`,
+    termsOfUseUrl: base,
+    privacyPolicyUrl: base
+  };
+  try {
+    writeFileSync(join(frontendDist, 'tonconnect-manifest.json'), JSON.stringify(manifest, null, 2));
+  } catch {
+    // read-only filesystem on some serverless cold starts
+  }
+}
+
+async function ensureBotConfigured() {
+  if (botConfigured) return;
+  const webAppUrl = normalizeWebAppUrl(process.env.WEBAPP_URL);
+  if (!webAppUrl) throw new Error('WEBAPP_URL is not set');
+  writeTonConnectManifest(webAppUrl);
+  await initBot(webAppUrl);
+  botConfigured = true;
+}
+
+export async function initializeApp() {
+  if (appReady) return;
+  loadPersistedSettings();
+  if (!process.env.WEBHOOK_SECRET) {
+    const saved = getSetting('webhook_secret', '');
+    if (saved) process.env.WEBHOOK_SECRET = saved;
+    else if (!process.env.VERCEL) ensureWebhookSecret();
+  }
+  await initTon();
+  setDepositNotifier(notifyDeposit);
+  if (!process.env.VERCEL) startDepositMonitor();
+  if (process.env.WEBAPP_URL) {
+    try {
+      await ensureBotConfigured();
+    } catch (e) {
+      console.error('Bot init error:', e.message);
+    }
+  }
+  appReady = true;
+}
+
+if (process.env.VERCEL) {
+  app.use(async (req, res, next) => {
+    try {
+      await initializeApp();
+      next();
+    } catch (e) {
+      console.error('Init error:', e.message);
+      res.status(503).json({ error: 'Service starting, try again' });
+    }
+  });
+}
 
 function requireAuth(req, res, next) {
   const initData = req.headers['x-telegram-init-data'] || req.body?.initData;
@@ -547,24 +614,27 @@ app.post('/api/admin/adsgram', requireAdmin, (req, res) => {
   res.json({ settings: getPublicSettings(), adsgramEnabled: enabled });
 });
 
-const frontendDist = join(__dirname, '../frontend/dist');
+app.get('/api/cron/deposits', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  try {
+    await checkDeposits();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: safeErr(e, 'Deposit check failed') });
+  }
+});
 
-function getManifestBase() {
-  return normalizeWebAppUrl(process.env.WEBAPP_URL) || '';
-}
-
-function writeTonConnectManifest(baseUrl) {
-  const base = normalizeWebAppUrl(baseUrl);
-  if (!base) return;
-  const manifest = {
-    url: base,
-    name: 'Minex',
-    iconUrl: `${base}/tonconnect-icon.png`,
-    termsOfUseUrl: base,
-    privacyPolicyUrl: base
-  };
-  writeFileSync(join(frontendDist, 'tonconnect-manifest.json'), JSON.stringify(manifest, null, 2));
-}
+app.get('/api/setup', requireAdmin, async (req, res) => {
+  try {
+    await ensureBotConfigured();
+    res.json({ ok: true, webAppUrl: normalizeWebAppUrl(process.env.WEBAPP_URL) });
+  } catch (e) {
+    res.status(500).json({ error: safeErr(e, 'Setup failed') });
+  }
+});
 
 app.get('/tonconnect-manifest.json', (req, res) => {
   const base = getManifestBase();
@@ -587,32 +657,17 @@ app.get('*', (req, res) => {
 });
 
 async function start() {
-  loadPersistedSettings();
-  if (!process.env.WEBHOOK_SECRET) {
-    const saved = getSetting('webhook_secret', '');
-    if (saved) process.env.WEBHOOK_SECRET = saved;
-    else ensureWebhookSecret();
-  }
-
-  await initTon();
-  setDepositNotifier(notifyDeposit);
-  startDepositMonitor();
-
-  app.listen(PORT, async () => {
+  await initializeApp();
+  app.listen(PORT, () => {
     console.log(`Minex server on port ${PORT}`);
-
-    let webAppUrl = normalizeWebAppUrl(process.env.WEBAPP_URL);
-    if (!webAppUrl) {
-      webAppUrl = `http://localhost:${PORT}`;
-      console.warn('WEBAPP_URL not set — configure tunnel for Telegram');
-    }
-    writeTonConnectManifest(webAppUrl);
-    try {
-      await initBot(webAppUrl);
-    } catch (e) {
-      console.error('Bot init error:', e.message);
+    if (!process.env.WEBAPP_URL) {
+      console.warn('WEBAPP_URL not set — configure for Telegram');
     }
   });
 }
 
-start().catch(console.error);
+export default app;
+
+if (!process.env.VERCEL) {
+  start().catch(console.error);
+}
