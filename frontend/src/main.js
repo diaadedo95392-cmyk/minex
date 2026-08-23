@@ -336,11 +336,15 @@ function renderTab() {
 
 function renderMine() {
   const u = state.user;
-  const next = u.lastMineAt ? u.lastMineAt + 86400 : 0;
   const now = Math.floor(Date.now() / 1000);
-  const canClaim = u.mnBalance > 0 && (!u.lastMineAt || now >= next);
-  const onCooldown = u.mnBalance > 0 && u.lastMineAt && now < next;
+  const lastMine = u.lastMineAt || 0;
+  const mineStarted = u.mineStartedAt || 0;
+  const next = lastMine ? lastMine + 86400 : 0;
+  const onCooldown = u.mnBalance > 0 && lastMine > 0 && now < next;
   const noBalance = u.mnBalance <= 0;
+  const miningActive = !noBalance && !onCooldown && mineStarted > lastMine;
+  const canStart = !noBalance && !onCooldown && !miningActive;
+  const canCollect = miningActive && (now - mineStarted >= 3);
   const perThousand = state.settings.dailyMinePerMn || 1000;
   const rate = state.settings.dailyMineRate;
 
@@ -355,16 +359,36 @@ function renderMine() {
       ⏳ ${tr('nextClaim')} ${timeLeft(next)}
     </button>
     <p class="mine-hint">${tr('mineHint24h')}</p>`;
+  } else if (miningActive) {
+    actionBtn = canCollect
+      ? `<button class="btn-claim btn-collect" onclick="window.collectMine()">
+          💎 ${tr('collectMining')}
+        </button>
+        <p class="mine-hint">${tr('mineHintCollect')}</p>`
+      : `<button class="btn-claim disabled" disabled>
+          ⛏️ ${tr('miningActive')}
+        </button>
+        <p class="mine-hint">${tr('mineHintMining')}</p>`;
   } else {
-    actionBtn = `<button class="btn-claim" onclick="window.claimMine()">
-      ⛏️ ${tr('claimDaily')}
+    actionBtn = `<button class="btn-claim" onclick="window.startMine()">
+      ⛏️ ${tr('startMining')}
     </button>
-    <p class="mine-hint">${tr('mineHintTap')}</p>`;
+    <p class="mine-hint">${tr('mineHintStart')}</p>`;
   }
 
-  const particles = Array.from({ length: 12 }, (_, i) =>
-    `<span class="particle" style="--i:${i}"></span>`
-  ).join('');
+  const orbitClass = noBalance ? 'paused' : onCooldown ? 'cooldown' : miningActive ? 'active' : 'idle';
+  const cardClass = noBalance ? 'mine-empty' : miningActive ? 'mining-active' : 'mine-idle';
+  const coinAction = canStart
+    ? `onclick="window.startMine()"`
+    : canCollect
+      ? `onclick="window.collectMine()"`
+      : '';
+
+  const particles = miningActive
+    ? Array.from({ length: 12 }, (_, i) =>
+        `<span class="particle" style="--i:${i}"></span>`
+      ).join('')
+    : '';
 
   return `
     <div class="balance-card glass shine">
@@ -380,16 +404,16 @@ function renderMine() {
         </div>
       </div>
     </div>
-    <div class="mine-card glass shine ${noBalance ? 'mine-empty' : 'mining-active'}">
-      <div class="mine-orbit ${noBalance ? 'paused' : onCooldown ? 'cooldown' : 'active'}">
+    <div class="mine-card glass shine ${cardClass}">
+      <div class="mine-orbit ${orbitClass}">
         <div class="orbit-ring r1"></div>
         <div class="orbit-ring r2"></div>
-        <div class="orbit-core">
+        <div class="orbit-core ${canStart || canCollect ? 'tappable' : ''}" ${coinAction} role="button">
           <div class="core-glow"></div>
           <div class="mine-rate">${noBalance ? '—' : fmt(u.dailyReward, 4)}</div>
           <div class="mine-label">${noBalance ? tr('noMnYet') : tr('gramPer24h')}</div>
         </div>
-        ${!noBalance ? `<div class="particles">${particles}</div>` : ''}
+        ${particles ? `<div class="particles">${particles}</div>` : ''}
       </div>
       <p class="mine-info">${rate} ${tr('mineRateInfo')} <b>${perThousand} MN</b></p>
       ${actionBtn}
@@ -682,7 +706,26 @@ async function requireRewardAd() {
   }
 }
 
-window.claimMine = async () => {
+window.startMine = async () => {
+  if (state.user.mnBalance <= 0) {
+    window.goToTasks();
+    return;
+  }
+  try {
+    const data = await api('/mine/start', { method: 'POST', body: '{}' });
+    state.user = data.user;
+    toast(tr('miningStarted'));
+    render();
+    if (state.user.mineStartedAt && (state.user.mineStartedAt > (state.user.lastMineAt || 0))) {
+      setTimeout(() => render(), 3500);
+    }
+  } catch (e) {
+    if (e.message?.toLowerCase().includes('task')) window.goToTasks();
+    else toast(e.message);
+  }
+};
+
+window.collectMine = async () => {
   if (state.user.mnBalance <= 0) {
     window.goToTasks();
     return;
@@ -694,7 +737,8 @@ window.claimMine = async () => {
     toast(tr('gramClaimed', { amount: fmt(data.reward, 4) }));
     render();
   } catch (e) {
-    if (e.message?.toLowerCase().includes('task')) window.goToTasks();
+    if (e.message?.toLowerCase().includes('start')) toast(tr('startMiningFirst'));
+    else if (e.message?.toLowerCase().includes('task')) window.goToTasks();
     else toast(e.message);
   }
 };

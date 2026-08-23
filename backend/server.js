@@ -14,6 +14,7 @@ import {
   getReferrals,
   getReferralStats,
   claimDailyMine,
+  startMining,
   dailyMineReward,
   createUserPromo,
   createAdminPromo,
@@ -366,6 +367,7 @@ function sanitizeUser(u) {
     walletAddress,
     depositMemo: u.deposit_memo,
     lastMineAt: u.last_mine_at,
+    mineStartedAt: u.mine_started_at || 0,
     referrerId: u.referrer_id,
     language: u.language || 'en',
     banned: u.banned === 1,
@@ -377,6 +379,25 @@ app.get('/api/user', requireAuth, (req, res) => {
   const user = getUser(req.telegramId);
   if (!user) return res.status(404).json({ error: 'Not found' });
   res.json({ user: sanitizeUser(user), isAdmin: isAdmin(req.telegramId), settings: getPublicSettings() });
+});
+
+app.post('/api/mine/start', requireAuthActive, async (req, res) => {
+  const channels = getChannels();
+  for (const ch of channels) {
+    const target = ch.username || ch.url;
+    if (!target) continue;
+    const ok = await checkChannelMembership(req.telegramId, target);
+    if (!ok) {
+      return res.status(403).json({
+        error: 'Subscribe to all required channels first, then verify',
+        code: 'not_subscribed'
+      });
+    }
+  }
+  const result = startMining(req.telegramId);
+  if (result.error) return res.status(400).json(result);
+  const user = getUser(req.telegramId);
+  res.json({ ...result, user: sanitizeUser(user) });
 });
 
 app.post('/api/mine', requireAuthActive, async (req, res) => {

@@ -25,6 +25,7 @@ const SCHEMA = `
     deposit_memo TEXT UNIQUE,
     referrer_id TEXT,
     last_mine_at INTEGER DEFAULT 0,
+    mine_started_at INTEGER DEFAULT 0,
     language TEXT DEFAULT 'en',
     banned INTEGER DEFAULT 0,
     created_at INTEGER DEFAULT (strftime('%s','now'))
@@ -179,6 +180,7 @@ function migrateUserColumns() {
   const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
   if (!cols.includes('language')) db.exec("ALTER TABLE users ADD COLUMN language TEXT DEFAULT 'en'");
   if (!cols.includes('banned')) db.exec('ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0');
+  if (!cols.includes('mine_started_at')) db.exec('ALTER TABLE users ADD COLUMN mine_started_at INTEGER DEFAULT 0');
 }
 
 function migrateTaskColumns() {
@@ -272,6 +274,37 @@ function getAvailableTaskCount(userId) {
   return row?.c || 0;
 }
 
+function startMining(telegramId) {
+  const user = getUser(telegramId);
+  if (!user) return { error: 'User not found' };
+  if (user.mn_balance <= 0) {
+    const availableTasks = getAvailableTaskCount(telegramId);
+    return {
+      error: 'Complete Tasks to earn MN and unlock daily mining',
+      code: 'needs_tasks',
+      availableTasks
+    };
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const last = user.last_mine_at || 0;
+  const started = user.mine_started_at || 0;
+  const cooldown = 86400;
+
+  if (last > 0 && now - last < cooldown) {
+    return { error: 'Already claimed', nextClaim: last + cooldown, code: 'cooldown' };
+  }
+
+  if (started > last) {
+    return { mineStartedAt: started, alreadyMining: true };
+  }
+
+  db.prepare('UPDATE users SET mine_started_at = ? WHERE telegram_id = ?').run(now, String(telegramId));
+  return { mineStartedAt: now };
+}
+
+const MIN_MINING_SECONDS = 3;
+
 function claimDailyMine(telegramId) {
   return db.transaction(() => {
     const user = getUser(telegramId);
@@ -287,15 +320,29 @@ function claimDailyMine(telegramId) {
 
     const now = Math.floor(Date.now() / 1000);
     const last = user.last_mine_at || 0;
+    const started = user.mine_started_at || 0;
     const cooldown = 86400;
-    if (now - last < cooldown) {
-      return { error: 'Already claimed', nextClaim: last + cooldown };
+
+    if (last > 0 && now - last < cooldown) {
+      return { error: 'Already claimed', nextClaim: last + cooldown, code: 'cooldown' };
+    }
+
+    if (started <= last) {
+      return { error: 'Start mining first', code: 'not_started' };
+    }
+
+    if (now - started < MIN_MINING_SECONDS) {
+      return {
+        error: 'Mining in progress — wait a moment then collect',
+        code: 'mining',
+        secondsLeft: MIN_MINING_SECONDS - (now - started)
+      };
     }
 
     const reward = dailyMineReward(user.mn_balance);
     const updated = db.prepare(
-      'UPDATE users SET gram_balance = gram_balance + ?, last_mine_at = ? WHERE telegram_id = ? AND (last_mine_at IS NULL OR last_mine_at = 0 OR ? - last_mine_at >= ?)'
-    ).run(reward, now, String(telegramId), now, cooldown);
+      'UPDATE users SET gram_balance = gram_balance + ?, last_mine_at = ?, mine_started_at = ? WHERE telegram_id = ? AND mine_started_at > ? AND (last_mine_at IS NULL OR last_mine_at = 0 OR ? - last_mine_at >= ?)'
+    ).run(reward, now, last, String(telegramId), last, now, cooldown);
     if (updated.changes === 0) {
       return { error: 'Already claimed', nextClaim: last + cooldown };
     }
@@ -652,6 +699,7 @@ export {
   getReferrals,
   getReferralStats,
   claimDailyMine,
+  startMining,
   dailyMineReward,
   createUserPromo,
   createAdminPromo,

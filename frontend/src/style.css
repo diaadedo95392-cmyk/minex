@@ -260,7 +260,22 @@ html, body {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .mine-orbit.paused .orbit-ring { animation: none; opacity: 0.3; }
+.mine-orbit.idle .orbit-ring { animation: none; opacity: 0.45; }
+.mine-orbit.idle .core-glow { animation: none; opacity: 0.35; }
 .mine-orbit.cooldown .orbit-ring { animation-duration: 12s; opacity: 0.55; }
+
+.orbit-core.tappable {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.orbit-core.tappable:active {
+  transform: scale(0.96);
+}
+
+.btn-collect {
+  background: linear-gradient(135deg, #b56bff, #ff4fd8) !important;
+}
 
 .particles {
   position: absolute;
