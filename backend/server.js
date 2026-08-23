@@ -154,7 +154,12 @@ async function ensureBotConfigured() {
 
 export async function initializeApp() {
   if (appReady) return;
-  await initDatabase();
+  try {
+    await initDatabase();
+  } catch (e) {
+    console.error('Database init error:', e);
+    throw e;
+  }
   loadPersistedSettings();
   if (!process.env.WEBHOOK_SECRET) {
     const saved = getSetting('webhook_secret', '');

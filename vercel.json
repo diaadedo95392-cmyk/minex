@@ -1,14 +1,27 @@
 {
-  "installCommand": "npm run install:all && cd backend && npm rebuild better-sqlite3",
-  "buildCommand": "npm run build",
-  "functions": {
-    "backend/server.js": {
-      "maxDuration": 60,
-      "memory": 1024
+  "services": {
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite"
+    },
+    "backend": {
+      "root": "backend",
+      "framework": "express",
+      "installCommand": "npm install && npm rebuild better-sqlite3",
+      "functions": {
+        "server.js": {
+          "runtime": "nodejs22.x",
+          "maxDuration": 60,
+          "memory": 1024,
+          "includeFiles": "node_modules/better-sqlite3/**"
+        }
+      }
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/backend/server.js" }
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/tonconnect-manifest.json", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
   ],
   "crons": [
     {
