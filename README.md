@@ -53,7 +53,10 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 | `DEPOSIT_ADDRESS` | TON deposit address |
 | `WALLET_MNEMONIC` | Hot wallet mnemonic |
 | `TON_RPC` | `https://toncenter.com/api/v2/jsonRPC` |
-| `TON_API_KEY` | Free API key from [toncenter.com](https://toncenter.com) — **required for withdrawals** (avoids 429 errors) |
+| `TON_API_KEY` | Free key from @toncenter on Telegram — **required for withdrawals** |
+
+**Withdrawals on current deploy:** If new Git deploys are blocked, set `TON_RPC` to  
+`https://toncenter.com/api/v2/jsonRPC?api_key=YOUR_KEY` then **Redeploy** a Ready build.
 | `DEPOSIT_RATE_MN` | `1000` |
 | `MIN_WITHDRAW_GRAM` | `0.001` |
 | `REFERRAL_BONUS_MN` | `5` |

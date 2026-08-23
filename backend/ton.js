@@ -39,10 +39,20 @@ export function formatTonError(err) {
   return msg;
 }
 
+function buildEndpoint(endpoint) {
+  const apiKey = process.env.TON_API_KEY?.trim();
+  if (!apiKey || !endpoint.includes('toncenter.com') || endpoint.includes('api_key=')) {
+    return endpoint;
+  }
+  const sep = endpoint.includes('?') ? '&' : '?';
+  return `${endpoint}${sep}api_key=${encodeURIComponent(apiKey)}`;
+}
+
 async function createClient(endpoint) {
   const apiKey = process.env.TON_API_KEY?.trim();
+  const url = buildEndpoint(endpoint);
   return new TonClient({
-    endpoint,
+    endpoint: url,
     apiKey: apiKey || undefined
   });
 }
@@ -76,7 +86,7 @@ async function initTon() {
   throw new Error('Could not connect to any TON RPC endpoint');
 }
 
-async function withTonRetry(fn, retries = 4) {
+async function withTonRetry(fn, retries = 6) {
   let lastErr;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
@@ -84,10 +94,16 @@ async function withTonRetry(fn, retries = 4) {
     } catch (e) {
       lastErr = e;
       if (!isRateLimitError(e) || attempt >= retries - 1) break;
-      await sleep(1500 * (attempt + 1));
+      await sleep(2000 * (attempt + 1));
     }
   }
   throw lastErr;
+}
+
+export async function ensureTonReady() {
+  if (walletContract && keyPair) return true;
+  await initTon();
+  return !!(walletContract && keyPair);
 }
 
 async function getWalletBalance() {
@@ -166,6 +182,7 @@ function getAmountTon(tx) {
 
 export {
   initTon,
+  ensureTonReady,
   getWalletBalance,
   sendTon,
   getRecentTransactions,

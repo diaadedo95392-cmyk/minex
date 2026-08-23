@@ -68,7 +68,8 @@ import {
   getWalletBalance,
   sendTon,
   wallet,
-  formatTonError
+  formatTonError,
+  ensureTonReady
 } from './ton.js';
 import {
   initBot,
@@ -376,6 +377,8 @@ app.post('/api/withdraw', withdrawLimiter, requireAuthActive, async (req, res) =
   if (result.error) return res.status(400).json(result);
 
   try {
+    const ready = await ensureTonReady();
+    if (!ready) throw new Error('Wallet not initialized');
     await sendTon(result.wallet, result.amount, '@Minexnbot');
     completeWithdraw(result.id, 'auto', 'completed');
     await notifyWithdraw(req.telegramId, result.amount, true);
