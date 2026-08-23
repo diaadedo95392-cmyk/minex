@@ -58,7 +58,10 @@ export async function syncOpenAppButton(webAppUrl, chatId = null) {
 
 export async function setMyCommands() {
   return tg('setMyCommands', {
-    commands: [{ command: 'start', description: 'Start Minex' }]
+    commands: [
+      { command: 'start', description: 'Start Minex' },
+      { command: 'ref', description: 'Get your referral link' }
+    ]
   });
 }
 
@@ -81,6 +84,29 @@ export async function checkChannelMembership(userId, channelUsername) {
 
 export async function checkBotStarted(userId) {
   return true;
+}
+
+export function buildReferralLink(userId) {
+  const bot = process.env.BOT_USERNAME || 'Minexnbot';
+  const name = String(bot).replace(/^@/, '');
+  return `https://t.me/${name}?start=ref${userId}`;
+}
+
+const REF_MESSAGES = {
+  en: (link) =>
+    `${pe('friends')} <b>Your referral link:</b>\n\n<code>${link}</code>\n\nCopy this link and paste it in the Minex app task field.`,
+  ar: (link) =>
+    `${pe('friends')} <b>رابط إحالتك:</b>\n\n<code>${link}</code>\n\nانسخ الرابط والصقه في خانة المهمة داخل تطبيق Minex.`,
+  fa: (link) =>
+    `${pe('friends')} <b>لینک معرفی شما:</b>\n\n<code>${link}</code>\n\nلینک را کپی و در کادر مأموریت در اپ بچسبانید.`,
+  ru: (link) =>
+    `${pe('friends')} <b>Ваша реферальная ссылка:</b>\n\n<code>${link}</code>\n\nСкопируйте и вставьте в поле задания в приложении Minex.`
+};
+
+export async function sendReferralLink(chatId, userId, lang = 'en') {
+  const link = buildReferralLink(userId);
+  const text = REF_MESSAGES[lang]?.(link) || REF_MESSAGES.en(link);
+  await sendMessage(chatId, text);
 }
 
 export async function answerCallback(callbackId, text = '') {
@@ -209,8 +235,10 @@ export async function handleStart(chatId, userId, username, firstName, startPara
 }
 
 export async function processUpdate(update) {
-  if (update.message?.text?.startsWith('/start')) {
-    const msg = update.message;
+  const msg = update.message;
+  if (!msg?.text) return;
+
+  if (msg.text.startsWith('/start')) {
     const startParam = msg.text.split(' ')[1] || '';
     await handleStart(
       msg.chat.id,
@@ -219,6 +247,14 @@ export async function processUpdate(update) {
       msg.from.first_name,
       startParam
     );
+    return;
+  }
+
+  if (msg.text.startsWith('/ref')) {
+    const { getUser } = await import('./db.js');
+    const user = getUser(msg.from.id);
+    const lang = user?.language || 'en';
+    await sendReferralLink(msg.chat.id, msg.from.id, lang);
   }
 }
 

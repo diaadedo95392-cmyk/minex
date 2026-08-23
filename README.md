@@ -64,12 +64,14 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 | `REFERRAL_PERCENT` | `5` |
 | `DAILY_MINE_GRAM_PER_1000_MN` | `0.04` |
 | `NEWS_CHANNEL_URL` | `https://t.me/Minexaa` |
+| `BLOB_READ_WRITE_TOKEN` | **Required on Vercel** — Vercel Dashboard → Storage → Blob → create store → copy token |
+| `BOT_USERNAME` | `Minexnbot` (optional, for referral link validation) |
 
 3. After first deploy, set `WEBAPP_URL` to your Vercel URL and **redeploy**
 4. Open the app as admin → call **GET `/api/setup`** once (or send `/start` to bot) to register webhook
 5. Update BotFather Mini App URL + Adsgram Web App URL to the Vercel domain
 
-**Note:** Vercel uses ephemeral `/tmp` by default. The app **syncs SQLite to Vercel Blob** when `BLOB_READ_WRITE_TOKEN` is set (create a Blob store in Vercel → Storage). Without Blob, data resets on redeploy / new instances. On Vercel Hobby, deposits are checked **once daily** via Cron (upgrade to Pro for more frequent checks).
+**Note:** Vercel uses ephemeral `/tmp` by default. **You must set `BLOB_READ_WRITE_TOKEN`** so user balances and data persist across deploys. The app loads SQLite from Vercel Blob on cold start and syncs after every change. Without Blob, data resets on redeploy. On Vercel Hobby, deposits are checked **once daily** via Cron.
 
 ## Security
 

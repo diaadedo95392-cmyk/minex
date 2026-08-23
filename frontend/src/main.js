@@ -418,8 +418,7 @@ function renderTasks() {
       || ['channel', 'group'].includes(t.type)
       || (t.type === 'bot' && Number(t.verify_referral) === 1);
     const needsRef = t.type === 'bot' && Number(t.verify_referral) === 1 && !done;
-    const refLink = state.refLink || `https://t.me/Minexnbot?start=ref${state.user?.telegramId || ''}`;
-  const safeUrl = (t.url || '').replace(/'/g, "\\'");
+    const safeUrl = (t.url || '').replace(/'/g, "\\'");
     return `
       <div class="task-card glass shine ${done ? 'done' : ''}">
         <div class="task-head">
@@ -433,10 +432,12 @@ function renderTasks() {
         ${needsRef ? `
           <div class="task-ref-box">
             <p class="hint">${tr('botTaskRefHint')}</p>
-            <div class="copy-field" onclick="window.copyRefLink()">
-              <code>${escapeHtml(refLink)}</code><span>📋</span>
-            </div>
-            <button type="button" class="btn-sm copy-ref-btn" onclick="window.copyRefLink()">${tr('copyRefLink')}</button>
+            <ol class="task-steps">
+              <li>${tr('botTaskStep1')}</li>
+              <li>${tr('botTaskStep2')}</li>
+              <li>${tr('botTaskStep3')}</li>
+            </ol>
+            <input type="text" id="taskRef-${t.id}" class="input task-ref-input" placeholder="${tr('pasteRefLink')}" />
           </div>
         ` : ''}
         <div class="task-actions">
@@ -822,11 +823,12 @@ window.completeTask = async (id) => {
   const task = state.tasks.find(t => t.id === id);
   const body = { taskId: id };
   if (task?.type === 'bot' && Number(task.verify_referral) === 1) {
-    if (!state.refLinkCopied) {
-      toast(tr('copyRefFirst'));
+    const pasted = document.getElementById(`taskRef-${id}`)?.value?.trim();
+    if (!pasted) {
+      toast(tr('pasteRefFirst'));
       return;
     }
-    body.refAcknowledged = true;
+    body.refLink = pasted;
   }
   try {
     const data = await api('/tasks/complete', { method: 'POST', body: JSON.stringify(body) });
@@ -1016,7 +1018,7 @@ function renderAdminTab() {
           </label>
           <label id="tVerifyRefWrap" class="checkbox-row" style="display:none">
             <input type="checkbox" id="tVerifyRef" />
-            <span>Require referral link copy + verify</span>
+            <span>User pastes referral link from bot (/ref) then verifies</span>
           </label>
           <p class="hint" id="tVerifyHint">Bot must be admin in the channel/group to verify</p>
           <button class="btn-primary" onclick="window.addAdminTask()">Add Task</button>

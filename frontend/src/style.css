@@ -1051,6 +1051,19 @@ html[dir="rtl"] .header, html[dir="rtl"] .task-head, html[dir="rtl"] .user-row {
   border: 1px solid rgba(0, 212, 255, 0.15);
 }
 
+.task-steps {
+  margin: 8px 0 10px;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--silver);
+  line-height: 1.5;
+}
+
+.task-ref-input {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
 .copy-ref-btn {
   margin-top: 8px;
   width: 100%;

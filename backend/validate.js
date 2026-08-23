@@ -48,3 +48,24 @@ export function sanitizeBroadcastText(text) {
   if (!trimmed || trimmed.length > 4000) return null;
   return trimmed;
 }
+
+const REF_LINK_RE = /(?:start=|[?&]start=)ref(\d+)/i;
+
+export function buildUserReferralLink(userId, botUsername = 'Minexnbot') {
+  const bot = String(botUsername || 'Minexnbot').replace(/^@/, '');
+  return `https://t.me/${bot}?start=ref${userId}`;
+}
+
+export function extractReferralUserId(link) {
+  const s = String(link || '').trim();
+  const m = s.match(REF_LINK_RE);
+  return m ? m[1] : null;
+}
+
+export function isUserReferralLink(link, userId, botUsername = 'Minexnbot') {
+  const id = extractReferralUserId(link);
+  if (!id || id !== String(userId)) return false;
+  const bot = String(botUsername || 'Minexnbot').replace(/^@/, '').toLowerCase();
+  const lower = String(link || '').trim().toLowerCase();
+  return lower.includes(`t.me/${bot}`) || lower.includes('start=ref');
+}

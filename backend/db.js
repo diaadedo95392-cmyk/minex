@@ -3,7 +3,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { mkdirSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
-import { loadDbFromBlob, setDbFilePath, hookDbPersist } from './dbPersist.js';
+import { loadDbFromBlob, setDbFilePath, hookDbPersist, scheduleDbSync } from './dbPersist.js';
 import { normalizeTonWalletAddress } from './validate.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -131,7 +131,10 @@ export async function initDatabase() {
   if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
   const dbPath = join(dataDir, 'minex.db');
   setDbFilePath(dbPath);
-  await loadDbFromBlob(dbPath);
+  const blob = await loadDbFromBlob(dbPath);
+  if (blob.existed && !blob.loaded) {
+    throw new Error('Could not restore database from cloud — try again shortly');
+  }
   _db = new Database(dbPath);
   if (!process.env.VERCEL) {
     _db.pragma('journal_mode = WAL');
@@ -140,6 +143,9 @@ export async function initDatabase() {
   _db.exec(SCHEMA);
   migrateUserColumns();
   migrateTaskColumns();
+  if (process.env.VERCEL && process.env.BLOB_READ_WRITE_TOKEN) {
+    scheduleDbSync();
+  }
   dbReady = true;
 }
 

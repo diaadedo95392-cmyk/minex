@@ -63,6 +63,8 @@ import {
   parsePositiveAmount,
   isValidTonAddress,
   normalizeTonWalletAddress,
+  buildUserReferralLink,
+  isUserReferralLink,
   sanitizeBroadcastText
 } from './validate.js';
 import {
@@ -496,10 +498,18 @@ app.post('/api/tasks/complete', requireAuthActive, async (req, res) => {
   }
 
   if (task.type === 'bot' && task.verify_referral) {
-    if (!req.body?.refAcknowledged) {
+    const refLink = String(req.body?.refLink || '').trim();
+    if (!refLink) {
       return res.status(400).json({
-        error: 'Copy your referral link first, then verify',
+        error: 'Open the bot, send /ref, paste your link here, then Verify',
         code: 'ref_required'
+      });
+    }
+    const botName = process.env.BOT_USERNAME || 'Minexnbot';
+    if (!isUserReferralLink(refLink, req.telegramId, botName)) {
+      return res.status(400).json({
+        error: 'Wrong referral link — copy it from the bot using /ref',
+        code: 'ref_invalid'
       });
     }
   }
