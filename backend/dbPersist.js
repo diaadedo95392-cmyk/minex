@@ -12,7 +12,9 @@ let cloudBlobExists = false;
 let cloudRestoreOk = false;
 let syncEnabled = false;
 let blobSyncAllowed = false;
+let sessionLoadedFromCloud = false;
 let cloudCorrupt = false;
+let userCountFn = () => 0;
 
 export function setDbFilePath(path) {
   dbFilePath = path;
