@@ -62,7 +62,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 4. Open the app as admin → call **GET `/api/setup`** once (or send `/start` to bot) to register webhook
 5. Update BotFather Mini App URL + Adsgram Web App URL to the Vercel domain
 
-**Note:** Vercel uses ephemeral storage for SQLite (`/tmp`). For heavy production traffic, migrate to [Turso](https://turso.tech) or a VPS. Deposits are checked every 5 minutes via Vercel Cron.
+**Note:** Vercel uses ephemeral storage for SQLite (`/tmp`). For heavy production traffic, migrate to [Turso](https://turso.tech) or a VPS. On Vercel Hobby, deposits are checked **once daily** via Cron (upgrade to Pro for more frequent checks).
 
 ## Security
 
