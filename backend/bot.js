@@ -268,9 +268,9 @@ export async function notifyAdminWithdrawRequest({ userId, username, firstName, 
     `👤 ${name} (${uname})\n` +
     `🆔 <code>${userId}</code>\n` +
     `💰 <b>${amount} Gram</b>\n` +
-    `📬 Wallet:\n<code>${wallet}</code>\n` +
+    `📬 <b>TON wallet (send here):</b>\n<code>${wallet}</code>\n` +
     `📋 Request #${requestId}\n\n` +
-    `Send manually, then mark <b>Sent</b> in Admin → Withdraws.`;
+    `Send TON manually to the UQ address above, then mark <b>Sent</b> in Admin → Withdraws.`;
   await sendMessage(adminId, text);
 }
 

@@ -62,6 +62,7 @@ import {
   normalizePromoCode,
   parsePositiveAmount,
   isValidTonAddress,
+  normalizeTonWalletAddress,
   sanitizeBroadcastText
 } from './validate.js';
 import {
@@ -329,13 +330,16 @@ function getPublicSettings() {
 
 function sanitizeUser(u) {
   if (!u) return null;
+  const walletAddress = u.wallet_address
+    ? (normalizeTonWalletAddress(u.wallet_address) || u.wallet_address)
+    : null;
   return {
     telegramId: u.telegram_id,
     username: u.username,
     firstName: u.first_name,
     mnBalance: u.mn_balance,
     gramBalance: u.gram_balance,
-    walletAddress: u.wallet_address,
+    walletAddress,
     depositMemo: u.deposit_memo,
     lastMineAt: u.last_mine_at,
     referrerId: u.referrer_id,
@@ -360,10 +364,11 @@ app.post('/api/mine', requireAuthActive, (req, res) => {
 
 app.post('/api/wallet/connect', requireAuthActive, (req, res) => {
   const { address } = req.body;
-  if (!address || !isValidTonAddress(address)) {
-    return res.status(400).json({ error: 'Invalid TON wallet address' });
+  const normalized = normalizeTonWalletAddress(address);
+  if (!normalized || !isValidTonAddress(normalized)) {
+    return res.status(400).json({ error: 'Invalid TON wallet address — use a mainnet UQ/EQ address' });
   }
-  setWallet(req.telegramId, address.trim());
+  setWallet(req.telegramId, normalized);
   const user = getUser(req.telegramId);
   res.json({ user: sanitizeUser(user) });
 });
@@ -572,7 +577,11 @@ app.get('/api/admin/deposits', requireAdmin, (req, res) => {
 });
 
 app.get('/api/admin/withdrawals', requireAdmin, (req, res) => {
-  res.json({ withdrawals: getAllWithdrawals() });
+  const withdrawals = getAllWithdrawals().map(w => ({
+    ...w,
+    wallet: normalizeTonWalletAddress(w.wallet) || w.wallet
+  }));
+  res.json({ withdrawals });
 });
 
 app.post('/api/admin/withdrawals/:id/complete', requireAdmin, async (req, res) => {

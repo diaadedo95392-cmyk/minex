@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { mkdirSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { loadDbFromBlob, setDbFilePath, hookDbPersist } from './dbPersist.js';
+import { normalizeTonWalletAddress } from './validate.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.VERCEL
@@ -402,6 +403,12 @@ function requestWithdraw(userId, amountGram) {
     const user = getUser(userId);
     if (!user) return { error: 'User not found' };
     if (!user.wallet_address) return { error: 'Connect wallet first' };
+    const wallet = normalizeTonWalletAddress(user.wallet_address);
+    if (!wallet) return { error: 'Invalid TON wallet — reconnect wallet in the app' };
+    if (wallet !== user.wallet_address) {
+      db.prepare('UPDATE users SET wallet_address = ? WHERE telegram_id = ?')
+        .run(wallet, String(userId));
+    }
     const min = Number(process.env.MIN_WITHDRAW_GRAM || 0.001);
     if (!Number.isFinite(amountGram) || amountGram < min) {
       return { error: `Minimum withdraw is ${min} Gram` };
@@ -415,9 +422,9 @@ function requestWithdraw(userId, amountGram) {
 
     const result = db.prepare(
       `INSERT INTO withdrawals (user_id, amount_gram, wallet, status) VALUES (?, ?, ?, 'pending')`
-    ).run(String(userId), amountGram, user.wallet_address);
+    ).run(String(userId), amountGram, wallet);
 
-    return { id: result.lastInsertRowid, wallet: user.wallet_address, amount: amountGram };
+    return { id: result.lastInsertRowid, wallet, amount: amountGram };
   })();
 }
 
@@ -522,8 +529,9 @@ function getDeposits(limit = 50) {
 }
 
 function setWallet(userId, address) {
+  const normalized = address ? normalizeTonWalletAddress(address) : null;
   db.prepare('UPDATE users SET wallet_address = ? WHERE telegram_id = ?')
-    .run(address || null, String(userId));
+    .run(normalized, String(userId));
 }
 
 function setLanguage(userId, lang) {
@@ -579,13 +587,16 @@ function getAllWithdrawals(limit = 100) {
 }
 
 function sanitizeAdminUser(u) {
+  const walletAddress = u.wallet_address
+    ? (normalizeTonWalletAddress(u.wallet_address) || u.wallet_address)
+    : null;
   return {
     telegramId: u.telegram_id,
     username: u.username,
     firstName: u.first_name,
     mnBalance: u.mn_balance,
     gramBalance: u.gram_balance,
-    walletAddress: u.wallet_address,
+    walletAddress,
     banned: u.banned === 1,
     language: u.language || 'en',
     createdAt: u.created_at

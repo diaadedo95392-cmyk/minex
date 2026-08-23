@@ -462,7 +462,7 @@ function renderWithdraw(u) {
             <span class="dot"></span>
             <div>
               <small>${tr('withdrawTo')}</small>
-              <code>${shortAddr(u.walletAddress)}</code>
+              <code class="full-wallet">${u.walletAddress}</code>
             </div>
           </div>
           <div class="balance-sm">${tr('available')}: <b>${fmt(u.gramBalance, 4)} Gram</b></div>

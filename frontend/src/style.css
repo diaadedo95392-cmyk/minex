@@ -710,6 +710,14 @@ select.input { appearance: none; }
   color: var(--cyan);
 }
 
+.full-wallet {
+  display: block;
+  font-size: 11px;
+  word-break: break-all;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
 .withdraw-actions {
   display: flex;
   gap: 8px;
