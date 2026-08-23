@@ -205,6 +205,7 @@ app.get('/api/health', async (_, res) => {
       }
     });
   } catch (e) {
+    console.error('Health init error:', e.message);
     res.status(503).json({ ok: false, error: 'starting' });
   }
 });

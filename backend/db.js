@@ -132,8 +132,8 @@ export async function initDatabase() {
   const dbPath = join(dataDir, 'minex.db');
   setDbFilePath(dbPath);
   const blob = await loadDbFromBlob(dbPath);
-  if (blob.existed && !blob.loaded) {
-    throw new Error('Could not restore database from cloud — try again shortly');
+  if (blob.corrupt) {
+    console.warn('Using fresh DB — previous cloud snapshot was empty or corrupt');
   }
   _db = new Database(dbPath);
   if (!process.env.VERCEL) {

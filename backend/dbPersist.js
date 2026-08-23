@@ -12,8 +12,7 @@ let cloudBlobExists = false;
 let cloudRestoreOk = false;
 let syncEnabled = false;
 let blobSyncAllowed = false;
-let sessionLoadedFromCloud = false;
-let userCountFn = () => 0;
+let cloudCorrupt = false;
 
 export function setDbFilePath(path) {
   dbFilePath = path;
@@ -41,22 +40,23 @@ export function getPersistStatus() {
     syncEnabled,
     blobSyncAllowed,
     sessionLoadedFromCloud,
+    cloudCorrupt,
     dbPath: dbFilePath ? existsSync(dbFilePath) : false,
     localBytes: dbFilePath && existsSync(dbFilePath) ? statSync(dbFilePath).size : 0,
     users: userCountFn()
   };
 }
 
-async function headPath(pathname, retries = 5) {
+async function headPath(pathname, retries = 3) {
   for (let i = 0; i < retries; i++) {
     try {
       return await Promise.race([
         head(pathname),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('blob head timeout')), 15000))
+        new Promise((_, reject) => setTimeout(() => reject(new Error('blob head timeout')), 8000))
       ]);
     } catch (e) {
       if (i >= retries - 1) throw e;
-      await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+      await new Promise(r => setTimeout(r, 1000 * (i + 1)));
     }
   }
   return null;
@@ -97,7 +97,7 @@ export async function loadDbFromBlob(targetPath) {
       mainMeta = await headPath(BLOB_PATHNAME);
     } catch (e) {
       console.error('Blob head main failed:', e.message);
-      throw new Error('Could not reach cloud database — retry in a minute');
+      return { loaded: false, existed: false, degraded: true };
     }
 
     if (mainMeta?.url) {
@@ -112,6 +112,7 @@ export async function loadDbFromBlob(targetPath) {
         }
       } catch (e) {
         console.error('Blob main load failed:', e.message);
+        cloudCorrupt = true;
       }
     }
 
@@ -121,6 +122,7 @@ export async function loadDbFromBlob(targetPath) {
         cloudBlobExists = true;
         cloudRestoreOk = true;
         sessionLoadedFromCloud = true;
+        cloudCorrupt = false;
         blobSyncAllowed = true;
         return { ...backup, fromBackup: true };
       }
@@ -129,15 +131,16 @@ export async function loadDbFromBlob(targetPath) {
     }
 
     if (mainMeta?.url) {
-      throw new Error('Could not restore database from cloud storage. Retry in a minute.');
+      console.warn('Cloud DB unreadable — starting fresh local database');
+      cloudCorrupt = true;
+      return { loaded: false, existed: true, corrupt: true };
     }
 
     cloudBlobExists = false;
     return { loaded: false, existed: false };
   } catch (e) {
-    if (cloudBlobExists) throw e;
     console.error('Blob load failed:', e.message);
-    throw e;
+    return { loaded: false, existed: false, degraded: true };
   }
 }
 
@@ -180,11 +183,11 @@ export async function syncDbToBlob() {
 
     if (cloudMeta?.url) {
       const cloudSize = Number(cloudMeta.size) || 0;
-      if (userCount === 0 && cloudSize >= MIN_DB_BYTES && !sessionLoadedFromCloud) {
+      if (userCount === 0 && cloudSize >= MIN_DB_BYTES && !sessionLoadedFromCloud && !cloudCorrupt) {
         console.error('Refusing sync — would overwrite cloud DB with empty local copy');
         return;
       }
-      if (cloudSize > localSize + 2048 && userCount <= 1 && !sessionLoadedFromCloud) {
+      if (cloudSize > localSize + 2048 && userCount <= 1 && !sessionLoadedFromCloud && !cloudCorrupt) {
         console.error('Refusing sync — cloud DB is larger than local (possible stale instance)');
         return;
       }
