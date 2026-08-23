@@ -437,9 +437,8 @@ function renderTasks() {
     const meta = taskTypeMeta(t.type);
     const done = Number(t.completed) === 1;
     const needsVerify = Number(t.verify) === 1
-      || ['channel', 'group'].includes(t.type)
-      || (t.type === 'bot' && Number(t.verify_referral) === 1);
-    const needsRef = t.type === 'bot' && Number(t.verify_referral) === 1 && !done;
+      || ['channel', 'group'].includes(t.type);
+    const needsRef = t.type === 'bot' && Number(t.verify) === 1 && !done;
     const safeUrl = (t.url || '').replace(/'/g, "\\'");
     return `
       <div class="task-card glass shine ${done ? 'done' : ''}">
@@ -861,7 +860,7 @@ window.completeTask = async (id) => {
   if (!await requireRewardAd()) return;
   const task = state.tasks.find(t => t.id === id);
   const body = { taskId: id };
-  if (task?.type === 'bot' && Number(task.verify_referral) === 1) {
+  if (task?.type === 'bot' && Number(task.verify) === 1) {
     const pasted = document.getElementById(`taskRef-${id}`)?.value?.trim();
     if (!pasted) {
       toast(tr('pasteRefFirst'));
@@ -1184,11 +1183,11 @@ window.onTaskTypeChange = () => {
     const v = document.getElementById('tVerify');
     if (v) v.checked = true;
   } else if (type === 'bot') {
-    hint.textContent = 'Open URL = task bot link. Chat ID = @TaskBot username (required for ref verify)';
-    if (chat) chat.placeholder = '@TaskBot username (required for ref link verify)';
+    hint.textContent = 'Open = task bot. Verify = user pastes any link (no Telegram membership check)';
+    if (chat) chat.placeholder = '@TaskBot username (optional label)';
     if (verifyWrap) verifyWrap.style.display = '';
     if (verifyRefWrap) verifyRefWrap.style.display = '';
-    if (verifyLabel) verifyLabel.textContent = 'Verify membership (if chat id set)';
+    if (verifyLabel) verifyLabel.textContent = 'Require paste any link to verify';
   } else {
     hint.textContent = 'External link — user opens then claims';
     if (verifyWrap) verifyWrap.style.display = 'none';

@@ -544,17 +544,9 @@ app.post('/api/tasks/complete', requireAuthActive, async (req, res) => {
     }
   }
 
-  if (task.type === 'bot' && task.verify && task.chat_id && !Number(task.verify_referral)) {
-    const ok = await checkChannelMembership(req.telegramId, task.chat_id);
-    if (!ok) {
-      return res.status(400).json({
-        error: 'Not verified — join then press Verify again',
-        code: 'not_joined'
-      });
-    }
-  }
-
-  if (task.type === 'bot' && task.verify_referral) {
+  // Bot tasks: Telegram getChatMember does not work for bots — never membership-check bots.
+  // When verify is on, user pastes any link (referral tasks or open-bot tasks).
+  if (task.type === 'bot' && Number(task.verify)) {
     const refLink = String(req.body?.refLink || '').trim();
     if (!refLink) {
       return res.status(400).json({
