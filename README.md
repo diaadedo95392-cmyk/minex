@@ -72,7 +72,7 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 4. Open the app as admin → call **GET `/api/setup`** once (or send `/start` to bot) to register webhook
 5. Update BotFather Mini App URL + Adsgram Web App URL to the Vercel domain
 
-**If updates do not appear on `minex-4qya.vercel.app`:** Git pushes may deploy other Vercel projects (`minexbbot`, etc.) but not your production app. In [Vercel Dashboard](https://vercel.com) open project **`minex-4qya`** → **Deployments** → **Redeploy** (Production). Then check **`GET /api/health`** — `version` should be `1.0.2` and `commit` should match the latest GitHub push.
+**If updates do not appear on `minex-4qya.vercel.app`:** Git pushes may deploy other Vercel projects (`minexbbot`, etc.) but not your production app. In [Vercel Dashboard](https://vercel.com) open project **`minex-4qya`** → **Deployments** → **Create Deployment** from branch `main` (or **Redeploy** only if the commit hash is new). Then check **`GET /api/health`** — `version` should match `package.json` (currently **1.0.3**).
 
 **Note:** Vercel uses ephemeral `/tmp` by default. **You must set `BLOB_READ_WRITE_TOKEN` in Production** (not only Preview) so balances persist across deploys. Steps: Vercel → Storage → Blob → Connect to Project → copy token → Settings → Environment Variables → Production → paste → **Redeploy**. The app loads SQLite from Blob on cold start and keeps an automatic backup copy. Without Blob, data resets on every redeploy. Check **`GET /api/health`** after deploy — `cloud.restored` should be `true` once users exist. On Vercel Hobby, deposits are checked **once daily** via Cron.
 

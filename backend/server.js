@@ -90,7 +90,7 @@ import {
 } from './bot.js';
 import { startDepositMonitor, setDepositNotifier, checkDeposits } from './depositMonitor.js';
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const frontendDist = join(__dirname, '../frontend/dist');
