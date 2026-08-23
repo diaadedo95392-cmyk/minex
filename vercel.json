@@ -1,16 +1,25 @@
 {
-  "version": 2,
-  "installCommand": "npm run install:all",
-  "buildCommand": "npm run vercel-build",
-  "framework": null,
-  "functions": {
-    "api/index.js": {
-      "maxDuration": 60,
-      "memory": 1024
+  "services": {
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite"
+    },
+    "backend": {
+      "root": "backend",
+      "framework": "express",
+      "installCommand": "npm install && npm rebuild better-sqlite3",
+      "functions": {
+        "server.js": {
+          "maxDuration": 60,
+          "memory": 1024
+        }
+      }
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api" }
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/tonconnect-manifest.json", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
   ],
   "crons": [
     {
