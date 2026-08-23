@@ -216,9 +216,6 @@ async function loadReferrals() {
 async function loadTasks() {
   const data = await api('/tasks');
   state.tasks = data.tasks;
-  if (state.tasks.some(t => t.type === 'bot' && Number(t.verify_referral) === 1)) {
-    await loadReferrals();
-  }
 }
 
 async function loadMyPromos() {
@@ -434,6 +431,13 @@ function taskTypeMeta(type) {
   return map[type] || map.link;
 }
 
+function taskBotName(t) {
+  const fromChat = (t.chat_id || '').trim().replace(/^@/, '');
+  if (fromChat && /^[a-z0-9_]+$/i.test(fromChat)) return fromChat;
+  const m = (t.url || '').match(/t\.me\/([a-z0-9_]+)/i);
+  return m ? m[1] : '';
+}
+
 function renderTasks() {
   if (!state.tasks.length) return `<div class="empty glass">${tr('noTasks')}</div>`;
   return state.tasks.map(t => {
@@ -443,6 +447,7 @@ function renderTasks() {
       || ['channel', 'group'].includes(t.type)
       || (t.type === 'bot' && Number(t.verify_referral) === 1);
     const needsRef = t.type === 'bot' && Number(t.verify_referral) === 1 && !done;
+    const refBot = taskBotName(t);
     const safeUrl = (t.url || '').replace(/'/g, "\\'");
     return `
       <div class="task-card glass shine ${done ? 'done' : ''}">
@@ -456,10 +461,10 @@ function renderTasks() {
         ${t.description ? `<p>${escapeHtml(t.description)}</p>` : ''}
         ${needsRef ? `
           <div class="task-ref-box">
-            <p class="hint">${tr('botTaskRefHint')}</p>
+            <p class="hint">${tr('botTaskRefHint', { bot: refBot ? `@${refBot}` : tr('taskBot') })}</p>
             <ol class="task-steps">
               <li>${tr('botTaskStep1')}</li>
-              <li>${tr('botTaskStep2')}</li>
+              <li>${tr('botTaskStep2', { bot: refBot ? `@${refBot}` : tr('taskBot') })}</li>
               <li>${tr('botTaskStep3')}</li>
             </ol>
             <input type="text" id="taskRef-${t.id}" class="input task-ref-input" placeholder="${tr('pasteRefLink')}" />
@@ -1070,7 +1075,7 @@ function renderAdminTab() {
           </label>
           <label id="tVerifyRefWrap" class="checkbox-row" style="display:none">
             <input type="checkbox" id="tVerifyRef" />
-            <span>User pastes referral link from bot (/ref) then verifies</span>
+            <span>User pastes THEIR referral link from the task bot (/ref) — not Minex bot</span>
           </label>
           <p class="hint" id="tVerifyHint">Bot must be admin in the channel/group to verify</p>
           <button class="btn-primary" onclick="window.addAdminTask()">Add Task</button>
@@ -1187,8 +1192,8 @@ window.onTaskTypeChange = () => {
     const v = document.getElementById('tVerify');
     if (v) v.checked = true;
   } else if (type === 'bot') {
-    hint.textContent = 'User opens bot link — optional: verify channel in chat id field';
-    if (chat) chat.placeholder = '@channel or @group (optional, for verify)';
+    hint.textContent = 'Open URL = task bot link. Chat ID = @TaskBot username (required for ref verify)';
+    if (chat) chat.placeholder = '@TaskBot username (required for ref link verify)';
     if (verifyWrap) verifyWrap.style.display = '';
     if (verifyRefWrap) verifyRefWrap.style.display = '';
     if (verifyLabel) verifyLabel.textContent = 'Verify membership (if chat id set)';

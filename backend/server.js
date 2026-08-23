@@ -68,6 +68,8 @@ import {
   normalizeTonWalletAddress,
   buildUserReferralLink,
   isUserReferralLink,
+  extractBotUsernameFromTask,
+  isTaskBotReferralLink,
   sanitizeBroadcastText
 } from './validate.js';
 import {
@@ -556,14 +558,21 @@ app.post('/api/tasks/complete', requireAuthActive, async (req, res) => {
     const refLink = String(req.body?.refLink || '').trim();
     if (!refLink) {
       return res.status(400).json({
-        error: 'Open the bot, send /ref, paste your link here, then Verify',
+        error: 'Open the task bot, send /ref, paste YOUR link here, then Verify',
         code: 'ref_required'
       });
     }
-    const botName = process.env.BOT_USERNAME || 'Minexnbot';
-    if (!isUserReferralLink(refLink, req.telegramId, botName)) {
+    const taskBot = extractBotUsernameFromTask(task);
+    if (!taskBot) {
       return res.status(400).json({
-        error: 'Wrong referral link — copy it from the bot using /ref',
+        error: 'Task misconfigured — set task bot @username in Chat ID or t.me link in URL',
+        code: 'task_misconfigured'
+      });
+    }
+    const minexBot = process.env.BOT_USERNAME || 'Minexnbot';
+    if (!isTaskBotReferralLink(refLink, taskBot, req.telegramId, minexBot)) {
+      return res.status(400).json({
+        error: `Wrong link — paste YOUR referral link from @${taskBot} (not Minex bot)`,
         code: 'ref_invalid'
       });
     }
