@@ -182,7 +182,6 @@ function getAmountTon(tx) {
 
 export {
   initTon,
-  ensureTonReady,
   getWalletBalance,
   sendTon,
   getRecentTransactions,
