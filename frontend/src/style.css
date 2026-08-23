@@ -679,10 +679,42 @@ select.input { appearance: none; }
 
 .balance-edit {
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px;
   margin-bottom: 10px;
+}
+
+.balance-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.balance-edit .input-row {
+  display: flex;
+  gap: 6px;
   align-items: center;
+}
+
+.add-btn {
+  border-color: rgba(34, 240, 255, 0.45) !important;
+  color: var(--cyan) !important;
+}
+
+.remove-btn {
+  border-color: rgba(255, 107, 138, 0.5) !important;
+  color: #ff6b8a !important;
+}
+
+.admin-hint {
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.balance-line b {
+  color: var(--cyan);
 }
 
 .input-sm {

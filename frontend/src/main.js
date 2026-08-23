@@ -926,15 +926,16 @@ function renderAdminTab() {
     case 'users':
       const users = d.users || [];
       return `
+        <p class="hint admin-hint">${tr('balanceHint')}</p>
         <input id="userSearch" class="input" placeholder="${tr('searchUser')}" value="${state.userSearch || ''}" />
         <button class="btn-sm" onclick="window.searchUsers()">Search</button>
         <div class="user-list">
           ${users.map(u => `
             <div class="glass user-row ${u.banned ? 'banned-row' : ''}">
               <div>
-                <b>${u.firstName || u.username || u.telegramId}</b>
+                <b>${escapeHtml(u.firstName || u.username || u.telegramId)}</b>
                 <small>ID: ${u.telegramId} · ${u.banned ? tr('bannedLabel') : tr('active')}</small>
-                <small>MN: ${fmt(u.mnBalance,0)} · Gram: ${fmt(u.gramBalance,4)}</small>
+                <small class="balance-line">MN: <b>${fmt(u.mnBalance,0)}</b> · Gram: <b>${fmt(u.gramBalance,4)}</b></small>
               </div>
               <div class="user-actions">
                 ${u.banned
@@ -944,9 +945,18 @@ function renderAdminTab() {
               </div>
             </div>
             <div class="glass balance-edit">
-              <input id="mn_${u.telegramId}" class="input-sm" placeholder="${tr('mnAmount')}" type="number" />
-              <input id="gram_${u.telegramId}" class="input-sm" placeholder="${tr('gramAmount')}" type="number" step="0.001" />
-              <button class="btn-sm" onclick="window.adminBalance('${u.telegramId}')">${tr('apply')}</button>
+              <div class="balance-quick">
+                <button class="btn-sm add-btn" onclick="window.adminBalanceDelta('${u.telegramId}', 50, 0)">+50 MN</button>
+                <button class="btn-sm add-btn" onclick="window.adminBalanceDelta('${u.telegramId}', 100, 0)">+100 MN</button>
+                <button class="btn-sm remove-btn" onclick="window.adminBalanceDelta('${u.telegramId}', -50, 0)">−50 MN</button>
+                <button class="btn-sm add-btn" onclick="window.adminBalanceDelta('${u.telegramId}', 0, 1)">+1 Gram</button>
+                <button class="btn-sm remove-btn" onclick="window.adminBalanceDelta('${u.telegramId}', 0, -1)">−1 Gram</button>
+              </div>
+              <div class="input-row">
+                <input id="mn_${u.telegramId}" class="input-sm" placeholder="${tr('mnAmount')}" type="number" />
+                <input id="gram_${u.telegramId}" class="input-sm" placeholder="${tr('gramAmount')}" type="number" step="0.001" />
+                <button class="btn-primary btn-sm" onclick="window.adminBalance('${u.telegramId}')">${tr('apply')}</button>
+              </div>
             </div>
           `).join('') || '<div class="empty">No users</div>'}
         </div>
@@ -1215,12 +1225,28 @@ window.adminUnban = async (id) => {
 window.adminBalance = async (id) => {
   const mn = document.getElementById(`mn_${id}`)?.value;
   const gram = document.getElementById(`gram_${id}`)?.value;
-  await api('/admin/users/balance', {
-    method: 'POST',
-    body: JSON.stringify({ telegramId: id, mnDelta: Number(mn || 0), gramDelta: Number(gram || 0) })
-  });
-  await window.setAdminTab('users');
-  toast('Balance updated');
+  if (!mn && !gram) return toast(tr('enterAmount'));
+  try {
+    const data = await api('/admin/users/balance', {
+      method: 'POST',
+      body: JSON.stringify({ telegramId: id, mnDelta: Number(mn || 0), gramDelta: Number(gram || 0) })
+    });
+    toast(tr('balanceUpdated'));
+    state.adminData.users = (await api(`/admin/users${state.userSearch ? '?q=' + encodeURIComponent(state.userSearch) : ''}`)).users;
+    document.getElementById('app').innerHTML = renderAdmin();
+  } catch (e) { toast(e.message); }
+};
+
+window.adminBalanceDelta = async (id, mnDelta, gramDelta) => {
+  try {
+    await api('/admin/users/balance', {
+      method: 'POST',
+      body: JSON.stringify({ telegramId: id, mnDelta, gramDelta })
+    });
+    toast(tr('balanceUpdated'));
+    state.adminData.users = (await api(`/admin/users${state.userSearch ? '?q=' + encodeURIComponent(state.userSearch) : ''}`)).users;
+    document.getElementById('app').innerHTML = renderAdmin();
+  } catch (e) { toast(e.message); }
 };
 
 init();
