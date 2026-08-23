@@ -13,7 +13,10 @@ export function setDbFilePath(path) {
 export async function loadDbFromBlob(targetPath) {
   if (!process.env.VERCEL || !process.env.BLOB_READ_WRITE_TOKEN) return false;
   try {
-    const meta = await head(BLOB_PATHNAME);
+    const meta = await Promise.race([
+      head(BLOB_PATHNAME),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('blob head timeout')), 8000))
+    ]);
     if (!meta?.url) return false;
     const res = await fetch(meta.url);
     if (!res.ok) return false;
@@ -21,7 +24,8 @@ export async function loadDbFromBlob(targetPath) {
     writeFileSync(targetPath, buf);
     console.log('Loaded database from Vercel Blob');
     return true;
-  } catch {
+  } catch (e) {
+    console.warn('Blob load skipped:', e.message);
     return false;
   }
 }

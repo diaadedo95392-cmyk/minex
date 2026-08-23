@@ -178,6 +178,8 @@ export async function initializeApp() {
   appReady = true;
 }
 
+app.get('/api/health', (_, res) => res.json({ ok: true }));
+
 if (process.env.VERCEL) {
   app.use(async (req, res, next) => {
     try {
@@ -272,8 +274,6 @@ app.post('/api/webhook', webhookLimiter, async (req, res) => {
     res.status(500).json({ error: 'Webhook failed' });
   }
 });
-
-app.get('/api/health', (_, res) => res.json({ ok: true }));
 
 app.post('/api/auth', authLimiter, requireAuth, (req, res) => {
   if (isUserBanned(req.telegramId)) {

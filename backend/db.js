@@ -1,4 +1,3 @@
-import Database from 'better-sqlite3';
 import { randomBytes } from 'crypto';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -127,12 +126,15 @@ const db = new Proxy({}, {
 
 export async function initDatabase() {
   if (dbReady) return;
+  const { default: Database } = await import('better-sqlite3');
   if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
   const dbPath = join(dataDir, 'minex.db');
   setDbFilePath(dbPath);
   await loadDbFromBlob(dbPath);
   _db = new Database(dbPath);
-  _db.pragma('journal_mode = WAL');
+  if (!process.env.VERCEL) {
+    _db.pragma('journal_mode = WAL');
+  }
   hookDbPersist(_db);
   _db.exec(SCHEMA);
   migrateUserColumns();

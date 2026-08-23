@@ -1,25 +1,14 @@
 {
-  "services": {
-    "frontend": {
-      "root": "frontend",
-      "framework": "vite"
-    },
-    "backend": {
-      "root": "backend",
-      "framework": "express",
-      "installCommand": "npm install && npm rebuild better-sqlite3",
-      "functions": {
-        "server.js": {
-          "maxDuration": 60,
-          "memory": 1024
-        }
-      }
+  "installCommand": "npm run install:all && cd backend && npm rebuild better-sqlite3",
+  "buildCommand": "npm run build",
+  "functions": {
+    "backend/server.js": {
+      "maxDuration": 60,
+      "memory": 1024
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "backend" } },
-    { "source": "/tonconnect-manifest.json", "destination": { "service": "backend" } },
-    { "source": "/(.*)", "destination": { "service": "frontend" } }
+    { "source": "/(.*)", "destination": "/backend/server.js" }
   ],
   "crons": [
     {

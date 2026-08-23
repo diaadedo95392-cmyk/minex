@@ -40,7 +40,8 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 
 1. Import the GitHub repo on [vercel.com](https://vercel.com) (or `npx vercel --prod`)
    - **Root Directory:** leave as `./` (repo root) — do **not** set `backend`
-   - Vercel reads `vercel.json` (frontend + backend services + daily cron)
+   - **Node.js version:** 22.x (set in Vercel project settings if needed)
+   - Vercel reads `vercel.json` (single Express function + static frontend + daily cron)
 2. Add **Environment Variables** (Production):
 
 | Variable | Value |
