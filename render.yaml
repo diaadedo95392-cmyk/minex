@@ -1,0 +1,14 @@
+# Free hosting when Vercel daily deploy limit is hit (100/day on Hobby).
+# Dashboard: New → Blueprint → connect this repo, then paste env vars from Vercel minex-4qya.
+services:
+  - type: web
+    name: minex
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm run install:all && npm run build && cd backend && npm rebuild better-sqlite3
+    startCommand: cd backend && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production

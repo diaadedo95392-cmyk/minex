@@ -76,6 +76,21 @@ Set `WEBAPP_URL` in BotFather → Mini App URL and configure webhook via server 
 
 **Note:** Vercel uses ephemeral `/tmp` by default. **You must set `BLOB_READ_WRITE_TOKEN` in Production** (not only Preview) so balances persist across deploys. Steps: Vercel → Storage → Blob → Connect to Project → copy token → Settings → Environment Variables → Production → paste → **Redeploy**. The app loads SQLite from Blob on cold start and keeps an automatic backup copy. Without Blob, data resets on every redeploy. Check **`GET /api/health`** after deploy — `cloud.restored` should be `true` once users exist. On Vercel Hobby, deposits are checked **once daily** via Cron.
 
+## Deploy on Render (free — when Vercel hits 100 deploys/day)
+
+Use this if Vercel shows **“try again in 24 hours”**. Render is separate — no Vercel limit.
+
+1. Open [Render Dashboard](https://dashboard.render.com) → **New** → **Blueprint**
+2. Connect GitHub repo **minex** → Render reads `render.yaml`
+3. After create, open service **minex** → **Environment** → paste **all** variables from Vercel project **minex-4qya** (especially `BOT_TOKEN`, `BLOB_READ_WRITE_TOKEN` or Blob OIDC vars, `WEBHOOK_SECRET`, wallet keys)
+4. Set `WEBAPP_URL` to your Render URL, e.g. `https://minex.onrender.com`
+5. **Manual Deploy** → wait until **Live**
+6. Check `https://YOUR-RENDER-URL.onrender.com/api/health` → `version` **1.0.4**, `cloud.backed` **true**
+7. BotFather → Mini App URL = Render URL; send `/start` to bot or open `/api/setup` as admin
+8. Optional: point Telegram users to Render URL until Vercel limit resets
+
+Deposits poll every **30s** on Render (no Vercel Cron needed).
+
 ## Security
 
 - Telegram `initData` HMAC validation on all API routes
