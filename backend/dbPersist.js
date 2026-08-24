@@ -241,7 +241,7 @@ export async function syncDbToBlob() {
     }
 
     await put(BLOB_PATHNAME, buf, {
-      access: 'public',
+      access: 'private',
       addRandomSuffix: false,
       allowOverwrite: true,
       contentType: 'application/octet-stream'
@@ -255,7 +255,7 @@ export async function syncDbToBlob() {
 
     if (userCount > 0) {
       await put(BACKUP_PATHNAME, buf, {
-        access: 'public',
+        access: 'private',
         addRandomSuffix: false,
         allowOverwrite: true,
         contentType: 'application/octet-stream'
