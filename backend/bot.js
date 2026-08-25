@@ -180,22 +180,23 @@ function getWelcomeMessage(lang = 'en', firstName = 'Friend') {
 function buildStartMarkup(webAppUrl) {
   const url = normalizeWebAppUrl(webAppUrl);
   const newsUrl = process.env.NEWS_CHANNEL_URL || 'https://t.me/Minexaa';
-  const rows = [
-    [{
-      text: 'Open Minex',
-      web_app: { url },
-      style: 'success',
-      icon_custom_emoji_id: PE.app.id
-    }],
-    [{
-      text: 'Minex News',
-      url: newsUrl,
-      style: 'primary',
-      icon_custom_emoji_id: PE.news.id
-    }]
-  ];
+  return {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: '🚀 Open Minex', web_app: { url } }],
+        [{ text: '📢 Minex News', url: newsUrl }]
+      ]
+    }
+  };
+}
 
-  return { reply_markup: { inline_keyboard: rows } };
+function buildSimpleMarkup(webAppUrl) {
+  const url = normalizeWebAppUrl(webAppUrl);
+  return {
+    reply_markup: {
+      inline_keyboard: [[{ text: 'Open Minex', web_app: { url } }]]
+    }
+  };
 }
 
 export async function handleStart(chatId, userId, username, firstName, startParam) {
@@ -221,18 +222,20 @@ export async function handleStart(chatId, userId, username, firstName, startPara
     await sendMessage(chatId, getWelcomeMessage(lang, firstName), markup);
   } catch (e) {
     console.error('Welcome message failed, sending fallback:', e.message);
+    const simple = buildSimpleMarkup(webAppUrl);
     try {
       await sendMessage(
         chatId,
-        `${pe('welcome')} <b>Welcome to Minex!</b>\n\n${pe('down')} Tap the button below:`,
-        markup
+        `Welcome to <b>Minex</b>, <b>${escapeHtml(firstName || 'Friend')}</b>!\n\nTap the button below to open the app.`,
+        simple
       );
     } catch (e2) {
       console.error('Fallback welcome failed:', e2.message);
       await tg('sendMessage', {
         chat_id: chatId,
-        text: 'Welcome to Minex! Open the app from the menu button.',
-        reply_markup: markup.reply_markup
+        text: 'Welcome to Minex! Tap Open Minex below.',
+        parse_mode: 'HTML',
+        reply_markup: simple.reply_markup
       });
     }
   }

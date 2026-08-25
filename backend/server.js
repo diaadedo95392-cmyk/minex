@@ -86,7 +86,8 @@ import {
   notifyAdminWithdrawRequest,
   broadcast,
   checkChannelMembership,
-  normalizeWebAppUrl
+  normalizeWebAppUrl,
+  getWebhookInfo
 } from './bot.js';
 import { startDepositMonitor, setDepositNotifier, checkDeposits } from './depositMonitor.js';
 
@@ -198,6 +199,13 @@ app.get('/api/health', async (_, res) => {
   try {
     await initializeApp();
     const persist = getPersistStatus();
+    let webhookUrl = '';
+    if (botConfigured && process.env.BOT_TOKEN) {
+      try {
+        const info = await getWebhookInfo();
+        webhookUrl = info?.url || '';
+      } catch {}
+    }
     res.json({
       ok: true,
       version: APP_VERSION,
@@ -208,7 +216,8 @@ app.get('/api/health', async (_, res) => {
         hasToken: !!process.env.BOT_TOKEN,
         hasWebAppUrl: !!normalizeWebAppUrl(process.env.WEBAPP_URL),
         hasWebhookSecret: !!process.env.WEBHOOK_SECRET,
-        webAppUrl: normalizeWebAppUrl(process.env.WEBAPP_URL) || ''
+        webAppUrl: normalizeWebAppUrl(process.env.WEBAPP_URL) || '',
+        webhookUrl
       },
       cloud: {
         backed: persist.hasBlobToken,
