@@ -203,6 +203,13 @@ app.get('/api/health', async (_, res) => {
       version: APP_VERSION,
       commit: process.env.VERCEL_GIT_COMMIT_SHA || 'local',
       users: persist.users,
+      bot: {
+        configured: botConfigured,
+        hasToken: !!process.env.BOT_TOKEN,
+        hasWebAppUrl: !!normalizeWebAppUrl(process.env.WEBAPP_URL),
+        hasWebhookSecret: !!process.env.WEBHOOK_SECRET,
+        webAppUrl: normalizeWebAppUrl(process.env.WEBAPP_URL) || ''
+      },
       cloud: {
         backed: persist.hasBlobToken,
         mode: persist.blobMode,
@@ -793,6 +800,34 @@ app.get('/api/setup', requireAdmin, async (req, res) => {
     res.json({ ok: true, webAppUrl: normalizeWebAppUrl(process.env.WEBAPP_URL) });
   } catch (e) {
     res.status(500).json({ error: safeErr(e, 'Setup failed') });
+  }
+});
+
+/** Register Telegram webhook — call once after deploy (Bearer CRON_SECRET). */
+app.post('/api/bot/setup', async (req, res) => {
+  const secret = process.env.CRON_SECRET || process.env.SETUP_SECRET;
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  if (!process.env.BOT_TOKEN) {
+    return res.status(400).json({ error: 'BOT_TOKEN not set in environment' });
+  }
+  if (!normalizeWebAppUrl(process.env.WEBAPP_URL)) {
+    return res.status(400).json({ error: 'WEBAPP_URL not set in environment' });
+  }
+  try {
+    await ensureBotConfigured();
+    const webhook = await getWebhookInfo();
+    res.json({
+      ok: true,
+      webAppUrl: normalizeWebAppUrl(process.env.WEBAPP_URL),
+      webhook: {
+        url: webhook?.url || '',
+        pending: webhook?.pending_update_count ?? 0
+      }
+    });
+  } catch (e) {
+    res.status(500).json({ error: safeErr(e, 'Bot setup failed') });
   }
 });
 

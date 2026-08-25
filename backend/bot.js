@@ -26,6 +26,10 @@ export async function deleteWebhook() {
   return tg('deleteWebhook');
 }
 
+export async function getWebhookInfo() {
+  return tg('getWebhookInfo');
+}
+
 export async function setChatMenuButton(webAppUrl, chatId = null) {
   const url = normalizeWebAppUrl(webAppUrl);
   const body = {
